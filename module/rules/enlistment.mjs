@@ -34,6 +34,7 @@ export const STEPS = [
   { key: "background", label: "Background", prompt: "Select background" },
   { key: "skills", label: "Skills and perk", prompt: "Assign starting skills" },
   { key: "boons", label: "Boons", prompt: "Assign species boons" },
+  { key: "shifts", label: "Shifts", prompt: "Shift attributes" },
   { key: "mutations", label: "Mutations", prompt: "Sequence mutations" },
   { key: "training", label: "Training", prompt: "Allocate training XP" },
   { key: "identity", label: "Identity", prompt: "Identify recruit" },
@@ -42,7 +43,44 @@ export const STEPS = [
 
 /** The steps for a species: Boons only when it grants them, Mutations only when it carries them. */
 export function stepsFor(species) {
-  return STEPS.filter(s => ((s.key !== "mutations") || !!species?.system?.mutations) && ((s.key !== "boons") || !!species?.system?.boons));
+  return STEPS.filter(s => ((s.key !== "mutations") || !!species?.system?.mutations) && ((s.key !== "boons") || !!species?.system?.boons)
+    && ((s.key !== "shifts") || !!species?.system?.shifts));
+}
+
+/**
+ * Attribute shifts (Johnald, 2026-11-30), for a species that takes them (Mutant): one attribute up
+ * IROP.attributeShift.up, three others down .down each. Luck takes neither. Returns {up, down}, cleaned:
+ * real keys, Luck left out, the raised one never also lowered, no more than three lowered.
+ */
+export function shiftPicks(choices) {
+  const ok = k => !!IROP.attributes[k] && !rankLocked(k);
+  const up = ok(choices?.shifts?.up) ? choices.shifts.up : "";
+  const down = [...new Set((choices?.shifts?.down ?? []).filter(k => ok(k) && (k !== up)))].slice(0, IROP.attributeShift.downs);
+  return { up, down };
+}
+
+/** The shifts as numbers per attribute: {key: +10 or -5}. */
+export function shiftAdjust(choices) {
+  const { up, down } = shiftPicks(choices);
+  const out = {};
+  if ( up ) out[up] = IROP.attributeShift.up;
+  for ( const k of down ) out[k] = -IROP.attributeShift.down;
+  return out;
+}
+
+/** Are the shifts all picked? */
+export function shiftsDone(choices) {
+  const { up, down } = shiftPicks(choices);
+  return !!up && (down.length === IROP.attributeShift.downs);
+}
+
+/** The shifts in words, "Strength +10; Agility, Charisma, Perception -5". */
+export function shiftText(choices) {
+  const { up, down } = shiftPicks(choices);
+  const parts = [];
+  if ( up ) parts.push(`${IROP.attributes[up].label} +${IROP.attributeShift.up}`);
+  if ( down.length ) parts.push(`${down.map(k => IROP.attributes[k].label).join(", ")} -${IROP.attributeShift.down}`);
+  return parts.join("; ");
 }
 
 /** How many boons a species that grants them gives (handoff: two). */
@@ -210,6 +248,8 @@ export function stepIssues(choices, { species = null, role = null, background = 
       : (backgroundFits(background, species) ? "" : `${background.name} is not open to ${species.name}. Choose another background.`),
     skills: skills.join(" "),
     boons: (species?.system?.boons && (boonPicks(choices).length < BOON_PICKS)) ? `Pick ${BOON_PICKS} attributes for your boons (${boonPicks(choices).length} picked).` : "",
+    shifts: (species?.system?.shifts && !shiftsDone(choices))
+      ? `Raise one attribute and lower ${IROP.attributeShift.downs} others (${shiftPicks(choices).up ? "raised" : "none raised"}, ${shiftPicks(choices).down.length} of ${IROP.attributeShift.downs} lowered).` : "",
     // A species that carries mutations rolls them, once the world has the tables to roll on.
     mutations: (species?.system?.mutations && mutationsReady && !mutationsRolled(choices.mutations)) ? "Roll your mutations."
       : (species?.system?.mutations ? mutationChoices.join(" ") : ""),
@@ -243,6 +283,8 @@ export function operativeData(choices, { species, role, background, perkAbility 
   const picked = mutationAdjust(choices.mutationPicks, needs, startingRanks(taken));
   const ranks = withMutationRanks(startingRanks(taken), picked);
   const attributes = Object.fromEntries(Object.keys(IROP.attributes).map(k => [k, { base: Number(species.system?.attributes?.[k] ?? IROP.attributeDefaults[k]) }]));
+  // Attribute shifts (2026-11-30) go into the base scores, since they are part of who the recruit is.
+  if ( species.system?.shifts ) for ( const [k, n] of Object.entries(shiftAdjust(choices)) ) attributes[k].base += n;
   const skills = Object.fromEntries(Object.entries(ranks).map(([k, rank]) => [k, { rank }]));
   // Training (2026-10-16): the pips bought, and their lines on the ledger, dated the day enlisted.
   for ( const a of training?.attributes ?? [] ) if ( a.pips ) attributes[a.key].advances = a.pips;
@@ -486,10 +528,11 @@ export function cleanTraining(training, plan) {
   };
 }
 
-/** Each attribute before training: the species' score and its boons. */
-export function recruitAttributes(species, boons = []) {
+/** Each attribute before training: the species' score, its boons, and its shifts (2026-11-30). */
+export function recruitAttributes(species, boons = [], shifts = {}) {
   const out = Object.fromEntries(speciesAttributes(species?.system ?? {}).map(a => [a.key, a.value]));
   for ( const b of boons ) if ( b?.system?.attribute in out ) out[b.system.attribute] += Number(b.system.amount) || 0;
+  for ( const [k, n] of Object.entries(shifts ?? {}) ) if ( k in out ) out[k] += Number(n) || 0;
   return out;
 }
 

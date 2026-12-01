@@ -63,6 +63,7 @@
             {{#if perk}}<dt>Perk</dt><dd>{{perk}}</dd>{{/if}}
             {{#if mutations}}<dt>Mutations</dt><dd>{{mutations}}</dd>{{/if}}
             {{#if boons}}<dt>Boons</dt><dd>{{boons}}</dd>{{/if}}
+            {{#if shifts}}<dt>Shifts</dt><dd>{{shifts}}</dd>{{/if}}
             {{#if training}}<dt>Training</dt><dd>{{training}}</dd>{{/if}}
             <dt>Assignment</dt><dd>Eclipse</dd>
           </dl>
@@ -191,6 +192,24 @@
           <span class="en-boon-value">{{b.value}} <i class="fa-solid fa-arrow-right"></i> <b>{{b.after}}</b></span>
           {{#if b.item}}<span class="en-blurb">{{b.item}}</span>{{/if}}
         </button>
+        {{/each}}
+      </div>
+      {{/if}}
+
+      {{#if is.shifts}}
+      {{!-- Attribute shifts (Johnald, 2026-11-30): one up, three others down, never Luck. --}}
+      <h3>Attribute shifts</h3>
+      <p class="en-sub">Raise one attribute by +{{shifts.up}}, then lower {{shifts.downs}} others by -{{shifts.down}} each. Luck takes no shift. ({{shifts.lowered}} of {{shifts.downs}} lowered)</p>
+      <div class="en-grid en-boons en-shifts">
+        {{#each shifts.options as |o|}}
+        <div class="en-card en-boon en-shift {{#if o.isUp}}on up{{/if}}{{#if o.isDown}}on down{{/if}}">
+          <span class="en-card-top"><span class="en-hex">{{o.abbr}}</span><span class="en-name">{{o.label}}</span></span>
+          <span class="en-boon-value">{{o.value}}{{#if o.changed}} <i class="fa-solid fa-arrow-right"></i> <b>{{o.after}}</b>{{/if}}</span>
+          <span class="en-shift-buttons">
+            <button type="button" class="{{#if o.isUp}}on{{/if}}" data-action="shift" data-dir="up" data-attribute="{{o.key}}" aria-pressed="{{#if o.isUp}}true{{else}}false{{/if}}"><i class="fa-solid fa-arrow-up"></i> +{{@root.shifts.up}}</button>
+            <button type="button" class="{{#if o.isDown}}on{{/if}}" data-action="shift" data-dir="down" data-attribute="{{o.key}}" aria-pressed="{{#if o.isDown}}true{{else}}false{{/if}}"><i class="fa-solid fa-arrow-down"></i> -{{@root.shifts.down}}</button>
+          </span>
+        </div>
         {{/each}}
       </div>
       {{/if}}
@@ -365,6 +384,7 @@
           <dt>Skills</dt><dd>{{dossier.skills}}</dd>
           {{#if dossier.mutations}}<dt>Mutations</dt><dd>{{dossier.mutations}}</dd>{{/if}}
           {{#if dossier.boons}}<dt>Boons</dt><dd>{{dossier.boons}}</dd>{{/if}}
+          {{#if dossier.shifts}}<dt>Shifts</dt><dd>{{dossier.shifts}}</dd>{{/if}}
           <dt>Training</dt><dd>{{#if dossier.training}}{{dossier.training}}{{else}}None yet{{/if}}</dd>
           {{#if dossier.xp}}<dt>XP</dt><dd>{{dossier.xp}}</dd>{{/if}}
         </dl>
@@ -398,6 +418,7 @@
       <dt>Perk</dt><dd class="{{#unless dossier.perk}}pending{{/unless}}">{{#if dossier.perk}}{{dossier.perk}}{{else}}Pending{{/if}}</dd>
       <dt>Skills</dt><dd class="{{#unless dossier.skills}}pending{{/unless}}">{{#if dossier.skills}}{{dossier.skills}}{{else}}Pending{{/if}}</dd>
       {{#if dossier.grantsBoons}}<dt>Boons</dt><dd class="{{#unless dossier.boons}}pending{{/unless}}">{{#if dossier.boons}}{{dossier.boons}}{{else}}Pending{{/if}}</dd>{{/if}}
+      {{#if dossier.takesShifts}}<dt>Shifts</dt><dd class="{{#unless dossier.shifts}}pending{{/unless}}">{{#if dossier.shifts}}{{dossier.shifts}}{{else}}Pending{{/if}}</dd>{{/if}}
       {{#if dossier.carriesMutations}}<dt>Mutations</dt><dd class="{{#unless dossier.mutations}}pending{{/unless}}">{{#if dossier.mutations}}{{dossier.mutations}}{{else}}Pending{{/if}}</dd>{{/if}}
       {{#if dossier.training}}<dt>Training</dt><dd>{{dossier.training}}</dd>{{/if}}
       {{#if dossier.xp}}<dt>XP</dt><dd>{{dossier.xp}}</dd>{{/if}}

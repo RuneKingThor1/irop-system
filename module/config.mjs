@@ -54,6 +54,13 @@ export function rankLocked(key) {
 /** HANDOFF Section 9: a boon raises one attribute by 10. */
 IROP.boonAmount = 10;
 
+/**
+ * RULED 2026-11-30 (Johnald): Mutant attribute shifts. A species with shifts ticked (the Mutant)
+ * starts at 40 in everything but Luck, which is 20, then raises one attribute by 10 and lowers three
+ * others by 5 each. Luck takes no shift, since it is never trained either.
+ */
+IROP.attributeShift = { up: 10, down: 5, downs: 3 };
+
 /* -------------------------------------------- */
 /*  Skills                                      */
 /* -------------------------------------------- */

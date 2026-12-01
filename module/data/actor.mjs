@@ -444,6 +444,9 @@ export class OperativeData extends CombatantData {
         callsign: new fields.StringField({ required: true, blank: true }),
         biography: new fields.HTMLField({ required: true, blank: true }),
         notes: new fields.HTMLField({ required: true, blank: true }),
+        // Loose loot (Johnald, 2026-11-30): free text on the Gear tab for odds and ends that
+        // are not worth an item of their own, a gold tooth, a keycard, a map scrap.
+        looseLoot: new fields.StringField({ required: true, blank: true }),
         // Free starting skills already taken (2026-10-08): the name of the role and the
         // background they came from, so swapping one later does not hand them out again.
         startingSkills: new fields.SchemaField({ role: text(""), background: text("") }),

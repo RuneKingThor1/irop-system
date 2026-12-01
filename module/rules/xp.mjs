@@ -30,6 +30,19 @@ export function checkRankPurchase({ kind, key = "", label, current, n, unspent }
   return { ok: true, cost };
 }
 
+/**
+ * An XP award as an actor update (2026-11-30: the squad award in Banks, and the sheet's own):
+ * Earned goes up and the award goes on the ledger, dated.
+ * @param {{earned: number, log: object[]}} xp   the actor's source XP
+ * @returns {object|null}  the update, or null for nothing to award
+ */
+export function xpAwardUpdate(xp, amount, label, date = new Date().toISOString().slice(0, 10)) {
+  const n = Math.round(Number(amount) || 0);
+  if ( n <= 0 ) return null;
+  const entry = { kind: "award", label: String(label ?? "").trim() || "Award", xp: n, ref: "", rank: 0, date };
+  return { "system.xp.earned": (Number(xp?.earned) || 0) + n, "system.xp.log": [...(xp?.log ?? []), entry] };
+}
+
 /** Total XP spent: every ledger entry except awards. */
 export function xpSpent(log = []) {
   return log.reduce((sum, e) => sum + ((e.kind === "award") ? 0 : (Number(e.xp) || 0)), 0);

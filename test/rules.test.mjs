@@ -1549,6 +1549,24 @@ check("disorientated both ways",
       && en.rollMutations({ positive: [], negative: [] }, dice([])).negative === null && en.entryAt(tables.negative, 7) === null);
   const withMutations = { ...full, mutations: rolled };
 
+  // Attribute shifts (2026-11-30): a Mutant raises one attribute 10 and lowers three others 5, never Luck.
+  const mutantSpecies = { ...species, name: "Mutant", system: { ...species.system, mutations: true, boons: false, shifts: true,
+    attributes: { str: 40, agi: 40, tgh: 40, cha: 40, lck: 20, int: 40, per: 40 } } };
+  check("enlistment: a Mutant's steps have Shifts before Mutations",
+    en.stepsFor(mutantSpecies).map(s => s.key).join() === "species,role,background,skills,shifts,mutations,training,identity,review");
+  check("enlistment: shift picks drop Luck, the raised one from the lowered, and a fourth lowered",
+    eq(en.shiftPicks({ shifts: { up: "str", down: ["str", "lck", "agi", "agi", "cha", "per", "int"] } }), { up: "str", down: ["agi", "cha", "per"] })
+      && eq(en.shiftPicks({ shifts: { up: "lck", down: [] } }), { up: "", down: [] }) && eq(en.shiftPicks({}), { up: "", down: [] }));
+  const shifted = { shifts: { up: "tgh", down: ["cha", "int", "per"] } };
+  check("enlistment: shifts come to +10 and three -5, and read in words",
+    eq(en.shiftAdjust(shifted), { tgh: 10, cha: -5, int: -5, per: -5 }) && (en.shiftText(shifted) === "Toughness +10; Charisma, Intelligence, Perception -5"));
+  check("enlistment: a Mutant's attributes with shifts total 255",
+    Object.values(en.recruitAttributes(mutantSpecies, [], en.shiftAdjust(shifted))).reduce((x, y) => x + y, 0) === 255
+      && (en.recruitAttributes(mutantSpecies, [], en.shiftAdjust(shifted)).tgh === 50) && (en.recruitAttributes(mutantSpecies, [], en.shiftAdjust(shifted)).lck === 20));
+  check("enlistment: a Mutant short of shifts is told; all four picked, nothing missing there",
+    /1 of 3 lowered/.test(en.stepIssues({ ...full, shifts: { up: "str", down: ["agi"] } }, { species: mutantSpecies, role, background }).shifts)
+      && (en.stepIssues({ ...full, ...shifted }, { species: mutantSpecies, role, background }).shifts === ""));
+
   // Boons (2026-10-16): a species that grants them picks two attributes, none twice.
   const humanSpecies = { ...species, name: "Human", system: { ...species.system, mutations: false, boons: true } };
   check("enlistment: a Human's steps have Boons, after skills, and no Mutations",
@@ -1891,6 +1909,31 @@ check("disorientated both ways",
   check("dodge: never below 1", (dd(3) === 1) && (dd(2) === 1) && (dd(1) === 1));
   check("dodge: no damage stays none", dd(0) === 0);
   check("dodge: a bigger reduction from perks", dd(10, 5) === 5);
+}
+
+// XP awards (2026-11-30, the squad award in Banks): Earned up, a dated ledger line, nothing for 0.
+{
+  const xpm = await import("../module/rules/xp.mjs");
+  const u = xpm.xpAwardUpdate({ earned: 300, log: [{ kind: "attribute", label: "STR", xp: 10 }] }, 25, " OP-009 debrief ", "2026-11-30");
+  check("xp award: earned goes up", u["system.xp.earned"] === 325);
+  check("xp award: a dated award line is added, the old ones kept", (u["system.xp.log"].length === 2)
+    && eq(u["system.xp.log"][1], { kind: "award", label: "OP-009 debrief", xp: 25, ref: "", rank: 0, date: "2026-11-30" }));
+  check("xp award: no label reads Award", xpm.xpAwardUpdate({ earned: 0, log: [] }, 5, "")["system.xp.log"][0].label === "Award");
+  check("xp award: nothing for 0 or less", (xpm.xpAwardUpdate({ earned: 0, log: [] }, 0) === null) && (xpm.xpAwardUpdate({ earned: 0, log: [] }, -5) === null));
+}
+
+// The loot pile (Johnald, 2026-11-30).
+{
+  const lt = await import("../module/rules/loot.mjs");
+  check("loot: an even split, the rest stays", eq(lt.splitCurrency(100, 3), { each: 33, left: 1 }) && eq(lt.splitCurrency(5, 0), { each: 0, left: 5 }));
+  check("loot: natural weapons and abilities are not looted", !lt.lootable({ type: "weapon", system: { weaponClass: "natural" } })
+    && !lt.lootable({ type: "ability", system: {} }) && lt.lootable({ type: "weapon", system: { weaponClass: "rifles" } }) && lt.lootable({ type: "gear", system: {} }));
+  const d = lt.lootData({ _id: "x", folder: "f", name: "Rifle", type: "weapon", system: { equipped: true, stowed: true, installedOn: "w1", loadedHost: "h" } });
+  check("loot: an item comes off clean, not worn, fitted or loaded", !("_id" in d) && !("folder" in d) && (d.system.equipped === false)
+    && (d.system.stowed === false) && (d.system.installedOn === "") && (d.system.loadedHost === ""));
+  check("loot: asking twice takes the ask back", eq(lt.toggleRequest(["a"], "b"), ["a", "b"]) && eq(lt.toggleRequest(["a", "b"], "a"), ["b"]));
+  const n = lt.normalLoot({ open: 1, items: [{ id: "e1", data: { name: "x" } }, { id: "", data: {} }], currency: { credits: "12.7", alloys: -4 } });
+  check("loot: a stored pile reads safely", (n.open === true) && (n.items.length === 1) && eq(n.items[0].requests, []) && eq(n.currency, { credits: 12, valuables: 0, alloys: 0 }));
 }
 
 console.log(`${pass} passed, ${fail} failed`);

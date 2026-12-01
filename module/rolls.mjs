@@ -1463,7 +1463,7 @@ export async function startSession({ perCharacter = false } = {}) {
   // Only the deployed squad gets the opening Edge (RULED 2026-10-07).
   const operatives = getSquad();
   if ( !operatives.length ) {
-    return ui.notifications.warn("Deploy the squad first: drag this mission's operatives from the Actors sidebar into the Banks window.");
+    return ui.notifications.warn("Deploy the squad first: drag this mission's operatives from the Actors sidebar into the Control Center.");
   }
 
   const danger = await new foundry.dice.Roll("1d6").evaluate();

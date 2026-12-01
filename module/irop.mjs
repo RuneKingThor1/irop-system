@@ -15,6 +15,7 @@ import { DynosrsRoll } from "./dice/dynosrs-roll.mjs";
 import { D100Roll, DamageRoll } from "./dice/d100-roll.mjs";
 import { onRenderChatMessage } from "./chat.mjs";
 import { BanksApp, addBanksButton } from "./apps/banks.mjs";
+import { LootApp, registerLootActions } from "./apps/loot.mjs";
 import * as rolls from "./rolls.mjs";
 import * as dynosrs from "./rules/dynosrs.mjs";
 import * as combat from "./rules/combat.mjs";
@@ -97,6 +98,8 @@ Hooks.once("init", () => {
   registerEnlistment();
   // And at a store: buy what is in limited stock (2026-10-10).
   registerStoreActions();
+  // The loot window (2026-11-30): players ask for items; the GM's client records it.
+  registerLootActions();
   // Promotions in chat as XP earned crosses into a new ODR rank (2026-10-17).
   registerRankWatch();
   registerConcealmentActions();
@@ -338,7 +341,14 @@ Hooks.on("irop.warRoomChanged", state => {
   shownWeek = state.week;
 });
 Hooks.on("irop.gmBanksChanged", () => BanksApp.refresh());
-Hooks.on("irop.squadChanged", () => BanksApp.refresh());
+Hooks.on("irop.squadChanged", () => {
+  BanksApp.refresh();
+  LootApp.sync();
+});
+Hooks.on("irop.lootChanged", () => {
+  LootApp.sync();
+  BanksApp.refresh();
+});
 Hooks.on("deleteActor", actor => {
   if ( actor.type === "operative" ) BanksApp.refresh();
 });
@@ -372,6 +382,8 @@ Hooks.on("updateCombat", (combat, changed) => {
 Hooks.once("ready", () => {
   // Players' ODR actions reach the GM's client over the system socket (step 5).
   initSocket();
+  // Loot left open while a player was away opens for them when they come back (2026-11-30).
+  LootApp.sync();
   // The Rules journal, written or brought up to date by the active GM (2026-10-30).
   if ( game.users.activeGM?.isSelf ) syncRulesJournal().catch(err => console.warn("irop | The rules journal could not be written", err));
   // Portraits and tokens shown full size in the lower left on hover (2026-10-16).

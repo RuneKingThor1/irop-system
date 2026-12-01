@@ -1,6 +1,7 @@
 import { HOUSE_RULE_DEFAULTS, BANK_CAP } from "./rules/dynosrs.mjs";
 import { SPECIALIZATION_RULES, parseUnlocks } from "./rules/skill-trees.mjs";
 import { NATURAL_EDGE } from "./rules/combat.mjs";
+import { emptyLoot } from "./rules/loot.mjs";
 import { SQUAD_SIGHT, refreshSquadSight } from "./canvas/squad-sight.mjs";
 import { IROP } from "./config.mjs";
 import { strategyRules, warRoomState } from "./rules/strategy.mjs";
@@ -348,6 +349,16 @@ export function registerSettings() {
     type: Array,
     default: [],
     onChange: () => Hooks.callAll("irop.squadChanged")
+  });
+
+  // The loot pile (Johnald, 2026-11-30): what the GM sets out after a fight. GM written only;
+  // players ask for items through the socket (apps/loot.mjs).
+  game.settings.register(SYSTEM, "loot", {
+    scope: "world",
+    config: false,
+    type: Object,
+    default: emptyLoot(),
+    onChange: () => Hooks.callAll("irop.lootChanged")
   });
 }
 

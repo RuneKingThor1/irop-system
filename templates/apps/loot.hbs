@@ -1,0 +1,66 @@
+<div class="loot-body">
+  {{!-- The loot window (Johnald, 2026-11-30): the GM sets it out, the squad asks, the GM hands it out. --}}
+  <header class="loot-head">
+    {{#if isGM}}
+    <input type="text" name="title" value="{{title}}" placeholder="Where it was found, e.g. OP-009 checkpoint">
+    <span class="loot-state {{#if open}}is-open{{/if}}">{{#if open}}Open to the squad{{else}}Only you can see it{{/if}}</span>
+    {{else}}
+    <h3>{{#if title}}{{title}}{{else}}Loot{{/if}}</h3>
+    <span class="hint">Click your name on an item to ask for it; the GM hands it out.</span>
+    {{/if}}
+  </header>
+
+  <ol class="loot-items">
+    {{#each items as |e|}}
+    <li class="loot-item" data-entry-id="{{e.id}}">
+      <img class="loot-img" src="{{e.img}}" alt="" {{#if e.tip}}data-tooltip="{{e.tip}}"{{/if}}>
+      <div class="loot-name">
+        <span class="name" {{#if e.tip}}data-tooltip="{{e.tip}}"{{/if}}>{{#if e.qty}}{{e.qty}} x {{/if}}{{e.name}}</span>
+        <span class="sub">{{e.type}}{{#if e.from}} · from {{e.from}}{{/if}}</span>
+      </div>
+      <div class="loot-who">
+        {{#each e.who as |w|}}
+        {{#if @root.isGM}}
+        <button type="button" class="loot-chip {{#if w.wants}}wants{{/if}}" data-action="request" data-actor-id="{{w.id}}"
+          data-tooltip="Give it to {{w.name}}{{#if w.wants}} (asked for it){{/if}}"><img src="{{w.img}}" alt=""><span>{{w.name}}</span></button>
+        {{else if w.mine}}
+        <button type="button" class="loot-chip mine {{#if w.wants}}wants{{/if}}" data-action="request" data-actor-id="{{w.id}}"
+          data-tooltip="{{#if w.wants}}Take back the ask{{else}}Ask for it for {{w.name}}{{/if}}"><img src="{{w.img}}" alt=""><span>{{w.name}}</span></button>
+        {{else if w.wants}}
+        <span class="loot-chip wants other" data-tooltip="{{w.name}} asked for it"><img src="{{w.img}}" alt=""><span>{{w.name}}</span></span>
+        {{/if}}
+        {{/each}}
+      </div>
+      {{#if @root.isGM}}<button type="button" class="icon" data-action="remove" data-tooltip="Take it out of the pile"><i class="fa-solid fa-xmark"></i></button>{{/if}}
+    </li>
+    {{else}}
+    <li class="hint loot-empty">{{#if @root.isGM}}Nothing yet. Drag items here from the Items sidebar or a compendium{{#if @root.hasCombat}}, or search the defeated foes{{/if}}.{{else}}Nothing left.{{/if}}</li>
+    {{/each}}
+  </ol>
+
+  <section class="loot-currency">
+    <h4 class="section-title">Currency, split evenly across the squad</h4>
+    <div class="loot-coins">
+      {{#each currency as |c|}}
+      <label class="loot-coin"><span class="mono-label">{{c.label}}</span>
+        {{#if @root.isGM}}<input type="number" data-currency="{{c.key}}" value="{{c.total}}" min="0" step="1">{{else}}<b>{{c.total}}</b>{{/if}}
+        {{#if c.total}}<em>{{c.each}} each</em>{{/if}}</label>
+      {{/each}}
+    </div>
+  </section>
+
+  {{#if isGM}}
+  <footer class="loot-actions">
+    <button type="button" data-action="pullDefeated" {{#unless hasCombat}}disabled{{/unless}} data-tooltip="Add everything carried by the defeated foes on this scene (marked defeated, Dead, or at 0 HP), once per foe; natural weapons stay with the body">
+      <i class="fa-solid fa-skull"></i> Search the defeated</button>
+    <button type="button" data-action="split" {{#unless canSplit}}disabled{{/unless}} data-tooltip="Give each operative in the squad an even share; what does not divide stays in the pile">
+      <i class="fa-solid fa-coins"></i> Split currency</button>
+    {{#if open}}
+    <button type="button" data-action="closeLoot"><i class="fa-solid fa-eye-slash"></i> Close to squad</button>
+    {{else}}
+    <button type="button" data-action="openToSquad" {{#if empty}}disabled{{/if}}><i class="fa-solid fa-eye"></i> Open to squad</button>
+    {{/if}}
+    <button type="button" class="icon" data-action="clear" data-tooltip="Empty the pile for the next fight"><i class="fa-solid fa-trash"></i></button>
+  </footer>
+  {{/if}}
+</div>

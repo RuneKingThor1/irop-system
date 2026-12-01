@@ -1,7 +1,7 @@
 import { IROP, rankLocked } from "../config.mjs";
 import { DICE, DICE_ORDER } from "../rules/dynosrs.mjs";
 import * as rolls from "../rolls.mjs";
-import { rankCost, checkRankPurchase, xpLine } from "../rules/xp.mjs";
+import { rankCost, checkRankPurchase, xpLine, xpAwardUpdate } from "../rules/xp.mjs";
 import { rankList, serviceRank } from "../rules/ranks.mjs";
 import { automationText, perkUses, abilityAsUpgraded, weaponPerkSummary, gearCharges } from "../rules/perks.mjs";
 import { perkContext } from "../rolls.mjs";
@@ -1787,10 +1787,8 @@ export class IropActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         <label class="irop-choose"><span>For</span><input type="text" name="label" placeholder="OP-009 debrief"></label>`,
       ok: { label: "Award", icon: "fa-solid fa-plus" }
     });
-    const amount = Math.round(Number(result?.xp) || 0);
-    if ( amount <= 0 ) return null;
-    const log = [...this.actor.system._source.xp.log, xpEntry("award", result.label?.trim() || "Award", amount, "", 0)];
-    return this.actor.update({ "system.xp.earned": this.actor.system.xp.earned + amount, "system.xp.log": log });
+    const update = xpAwardUpdate(this.actor.system._source.xp, result?.xp, result?.label);
+    return update ? this.actor.update(update) : null;
   }
 
   /**

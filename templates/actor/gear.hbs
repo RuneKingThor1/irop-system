@@ -46,6 +46,14 @@
     </ol>
   </div>
 
+  {{!-- Loose loot (Johnald, 2026-11-30): free text for odds and ends that are not items of their own. --}}
+  {{#if isOperative}}
+  <div class="panel loose-loot">
+    <header class="panel-head"><h3 data-tooltip="Odds and ends not worth an item of their own. No weight is counted">Loot</h3></header>
+    <textarea name="system.details.looseLoot" rows="4" placeholder="a gold tooth, a GENESIS keycard, half a map" {{#unless editable}}disabled{{/unless}}>{{system.details.looseLoot}}</textarea>
+  </div>
+  {{/if}}
+
   <div class="panel">
     <header class="panel-head">
       <h3>Loose mods</h3>

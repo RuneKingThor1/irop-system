@@ -1,6 +1,8 @@
 import { BANK_CAP } from "../rules/dynosrs.mjs";
 import { getGmBanks, adjustGmBanks, getSquad, setSquad } from "../settings.mjs";
 import { startSession, endSession } from "../rolls.mjs";
+import { xpAwardUpdate } from "../rules/xp.mjs";
+import { LootApp, getLoot } from "./loot.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -41,14 +43,17 @@ export class BanksApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static DEFAULT_OPTIONS = {
     id: "irop-banks",
     classes: ["irop", "irop-banks"],
-    window: { title: "Banks: Edge, Danger, Victory, Defeat", icon: "fa-solid fa-scale-balanced", resizable: true },
+    // Renamed Control Center (Johnald, 2026-11-30): it runs the session now, not only the banks.
+    window: { title: "Control Center", icon: "fa-solid fa-satellite-dish", resizable: true },
     position: { width: 440, height: "auto" },
     actions: {
       gm: BanksApp.#onAdjustGm,
       operative: BanksApp.#onAdjustOperative,
       standDown: BanksApp.#onStandDown,
       start: BanksApp.#onStart,
-      end: BanksApp.#onEnd
+      end: BanksApp.#onEnd,
+      awardXp: BanksApp.#onAwardXp,
+      loot: () => LootApp.open()
     }
   };
 
@@ -89,7 +94,9 @@ export class BanksApp extends HandlebarsApplicationMixin(ApplicationV2) {
       dangerPips: Array.from({ length: BANK_CAP.DANGER }, (_, i) => i < banks.danger),
       defeatPips: Array.from({ length: BANK_CAP.DEFEAT }, (_, i) => i < banks.defeat),
       operatives,
-      squadVictory: operatives.some(o => o.victory > 0)
+      squadVictory: operatives.some(o => o.victory > 0),
+      // Players reopen the loot from here while the GM has it open to them (2026-11-30).
+      lootOpen: getLoot().open && !game.user.isGM && operatives.some(o => o.canEdit)
     };
   }
 
@@ -149,6 +156,44 @@ export class BanksApp extends HandlebarsApplicationMixin(ApplicationV2) {
     return setSquad(getSquad().map(a => a.id).filter(i => i !== id));
   }
 
+  /**
+   * GM: award XP to the squad in one go (Johnald, 2026-11-30). Every deployed operative is ticked;
+   * untick anyone who should not get it. Each gets the same amount and the same ledger line, and
+   * chat says who got what.
+   */
+  static async #onAwardXp() {
+    if ( !game.user.isGM ) return null;
+    const squad = getSquad().sort((a, b) => a.name.localeCompare(b.name));
+    if ( !squad.length ) return ui.notifications.warn("No operatives are deployed. Drag this mission's squad into the Control Center first.");
+    const esc = foundry.utils.escapeHTML ?? (s => s);
+    const rows = squad.map(a => `<label class="irop-choose award-pick"><input type="checkbox" name="pick.${a.id}" checked>`
+      + `<img src="${esc(a.img)}" alt="" width="24" height="24"><span>${esc(a.name)}</span></label>`).join("");
+    const result = await foundry.applications.api.DialogV2.input({
+      window: { title: "Award XP to the squad" },
+      content: `<label class="irop-choose"><span>XP each</span><input type="number" name="xp" value="10" min="1" step="1"></label>
+        <label class="irop-choose"><span>For</span><input type="text" name="label" placeholder="OP-009 debrief"></label>
+        <fieldset class="award-squad"><legend>Who gets it</legend>${rows}</fieldset>`,
+      ok: { label: "Award", icon: "fa-solid fa-award" }
+    });
+    if ( !result ) return null;
+    const amount = Math.round(Number(result.xp) || 0);
+    if ( amount <= 0 ) return ui.notifications.warn("Award at least 1 XP.");
+    const picked = squad.filter(a => result[`pick.${a.id}`] ?? result.pick?.[a.id]);
+    if ( !picked.length ) return ui.notifications.warn("No one was ticked, so no XP was awarded.");
+    const label = String(result.label ?? "").trim() || "Award";
+    for ( const actor of picked ) {
+      const update = xpAwardUpdate(actor.system._source.xp, amount, label);
+      if ( update ) await actor.update(update);
+    }
+    const names = picked.map(a => esc(a.name)).join(", ");
+    await ChatMessage.implementation.create({
+      speaker: { alias: "Eclipse Command" },
+      content: `<div class="irop-card"><header class="card-head"><h3>XP awarded</h3><span class="card-sub">${esc(label)}</span></header>`
+        + `<p class="summary"><i class="fa-solid fa-award"></i> ${amount} XP each to ${names}.</p></div>`
+    });
+    return ui.notifications.info(`${amount} XP awarded to ${picked.length} operative${picked.length === 1 ? "" : "s"}.`);
+  }
+
   static async #onStart(event) {
     return startSession({ perCharacter: event.shiftKey });
   }
@@ -169,7 +214,7 @@ export class BanksApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 }
 
-/** Add a Banks button to the Actors sidebar header. */
+/** Add a Control Center button to the Actors sidebar header (was Banks, renamed 2026-11-30). */
 export function addBanksButton(app, html) {
   const root = html instanceof HTMLElement ? html : html?.[0];
   const actions = root?.querySelector(".header-actions");
@@ -177,7 +222,7 @@ export function addBanksButton(app, html) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "irop-banks-button";
-  button.innerHTML = `<i class="fa-solid fa-scale-balanced"></i> Banks`;
+  button.innerHTML = `<i class="fa-solid fa-satellite-dish"></i> Control Center`;
   button.addEventListener("click", () => BanksApp.open());
   actions.append(button);
 }

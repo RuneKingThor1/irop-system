@@ -46,6 +46,9 @@
     {{else}}
     <p class="hint">No operatives deployed{{#unless @root.isGM}} yet{{/unless}}.</p>
     {{/each}}
+    {{#if lootOpen}}
+    <button type="button" class="loot-open" data-action="loot"><i class="fa-solid fa-sack-dollar"></i> Loot is open: take a look</button>
+    {{/if}}
     {{#if isGM}}
     <div class="squad-drop"><i class="fa-solid fa-user-plus"></i> Drag this mission's operatives here from the Actors sidebar, one at a time or a whole folder</div>
     {{/if}}
@@ -56,6 +59,9 @@
     <button type="button" data-action="start" data-tooltip="Rolls 1d6 Danger and one Edge flip for the deployed squad. Shift click flips per operative.">
       <i class="fa-solid fa-play"></i> Start session</button>
     <button type="button" data-action="end"><i class="fa-solid fa-stop"></i> End session</button>
+    <button type="button" data-action="awardXp" data-tooltip="Award the same XP to the deployed squad, each with a line on their ledger" {{#unless operatives.length}}disabled{{/unless}}>
+      <i class="fa-solid fa-award"></i> Award XP</button>
+    <button type="button" data-action="loot" data-tooltip="Set out the loot for the squad"><i class="fa-solid fa-sack-dollar"></i> Loot</button>
   </footer>
   {{/if}}
 </div>

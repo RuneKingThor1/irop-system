@@ -555,6 +555,8 @@ export class SpeciesData extends foundry.abstract.TypeDataModel {
       // RULED 2026-10-06: only Mutants have mutations, and only Humans take boons.
       mutations: new fields.BooleanField({ initial: false }),
       boons: new fields.BooleanField({ initial: false }),
+      // RULED 2026-11-30: attribute shifts at enlistment, +10 to one and -5 to three others (Mutants).
+      shifts: new fields.BooleanField({ initial: false }),
       // RULED 2026-10-08: grants the Paraphysical tag, which shows the Paraphysics panel.
       paraphysical: new fields.BooleanField({ initial: false }),
       // A species that can never be paraphysical, by any means, Awakening included (Khaldar, 2026-10-30).

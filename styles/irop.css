@@ -837,6 +837,8 @@
 /* As thick as the Carried label's line beside it. */
 .irop .wealth-row, .irop .xp-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .irop .wealth-row label, .irop .xp-row label, .irop .xp-unspent { display: flex; flex-direction: column; gap: 3px; }
+/* Loose loot on the Gear tab (2026-11-30). */
+.irop .loose-loot textarea { width: 100%; min-height: 72px; resize: vertical; font-family: inherit; }
 .irop .xp-unspent.over .stat-value { color: var(--irop-bad); }
 
 .irop .drop-hint { margin: 10px 0 4px; color: var(--irop-faint); font-size: 15px; text-align: center; }
@@ -1128,6 +1130,38 @@
 }
 .irop-banks .banks-body.drag-over .squad-drop { border-color: var(--irop-accent); color: var(--irop-accent); background: color-mix(in srgb, var(--irop-accent) 8%, transparent); }
 .irop-banks .bank-actions { display: flex; gap: 8px; }
+/* The loot window (2026-11-30). */
+.irop-loot .loot-body { display: flex; flex-direction: column; gap: 10px; padding: 4px 2px; }
+.irop-loot .loot-body.drag-over { outline: 2px dashed var(--irop-orange); outline-offset: -2px; }
+.irop-loot .loot-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.irop-loot .loot-head input[name=title] { flex: 1; min-width: 200px; }
+.irop-loot .loot-head h3 { margin: 0; border: none; }
+.irop-loot .loot-state { font-family: var(--irop-mono); font-size: var(--irop-small-size); color: var(--irop-label-ink); text-transform: uppercase; letter-spacing: 0.06em; }
+.irop-loot .loot-state.is-open { color: var(--irop-good); }
+.irop-loot .loot-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 60vh; overflow-y: auto; }
+.irop-loot .loot-item { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid var(--irop-line); border-radius: 3px; background: var(--irop-sunk); }
+.irop-loot .loot-img { flex: none; width: 40px; height: 40px; border: 1px solid var(--irop-line-bright); border-radius: 3px; object-fit: cover; }
+.irop-loot .loot-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.irop-loot .loot-name .name { font-weight: 600; color: var(--irop-ink-bright); }
+.irop-loot .loot-name .sub { font-family: var(--irop-mono); font-size: var(--irop-small-size); color: var(--irop-label-ink); }
+.irop-loot .loot-who { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 55%; }
+.irop-loot .loot-chip { display: inline-flex; align-items: center; gap: 5px; width: auto; height: auto; margin: 0; padding: 2px 8px 2px 2px; border: 1px solid var(--irop-line); border-radius: 12px; background: rgba(0, 0, 0, 0.3); font-size: var(--irop-small-size); color: var(--irop-ink); line-height: 1.2; }
+.irop-loot .loot-chip img { width: 20px; height: 20px; border: none; border-radius: 50%; object-fit: cover; object-position: top center; }
+.irop-loot .loot-chip.wants { border-color: var(--genesis-gold); color: var(--irop-ink-bright); background: color-mix(in srgb, var(--genesis-gold) 18%, transparent); }
+.irop-loot button.loot-chip:hover { border-color: var(--irop-sky); }
+.irop-loot .loot-empty { padding: 12px; text-align: center; }
+.irop-loot .loot-coins { display: flex; flex-wrap: wrap; gap: 10px; }
+.irop-loot .loot-coin { display: flex; align-items: center; gap: 6px; }
+.irop-loot .loot-coin input { width: 80px; }
+.irop-loot .loot-coin em { font-family: var(--irop-mono); font-style: normal; font-size: var(--irop-small-size); color: var(--irop-label-ink); }
+.irop-loot .loot-actions { display: flex; gap: 8px; }
+.irop-loot .loot-actions button:not(.icon) { flex: 1; height: 30px; display: inline-flex; gap: 6px; align-items: center; justify-content: center; }
+.irop-banks .loot-open { width: 100%; margin-top: 6px; border-color: var(--genesis-gold); }
+
+/* The squad XP award's pick list (2026-11-30). */
+fieldset.award-squad { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+fieldset.award-squad .award-pick { display: flex; align-items: center; gap: 8px; }
+fieldset.award-squad .award-pick img { flex: none; border: none; border-radius: 50%; object-fit: cover; object-position: top center; }
 
 /* The ledger on the Training tab (2026-10-08). Its header folds it away, easing shut like the
    ability drop downs. */
@@ -3075,6 +3109,14 @@ body.game #interface { min-width: 0; }
 .irop .en-boon-value { font-family: var(--irop-mono); font-size: 16px; color: var(--irop-label-ink); }
 .irop .en-boon-value b { font-family: var(--irop-display); font-size: 24px; color: var(--irop-ink-bright); }
 .irop .en-boon.on .en-boon-value b { color: var(--irop-good); }
+/* Mutant attribute shifts (2026-11-30): one up in green, three down in red. */
+.irop .en-shift { cursor: default; }
+.irop .en-shift.down { --c: var(--irop-bad, #d64f4f); }
+.irop .en-shift.up { --c: var(--irop-good); }
+.irop .en-shift.down .en-boon-value b { color: var(--irop-bad, #d64f4f); }
+.irop .en-shift-buttons { display: flex; gap: 6px; margin-top: 6px; }
+.irop .en-shift-buttons button { flex: 1; height: 26px; margin: 0; font-size: var(--irop-small-size); }
+.irop .en-shift-buttons button.on { border-color: var(--c); color: var(--irop-ink-bright); background: color-mix(in srgb, var(--c) 22%, transparent); }
 .irop .en-bar.boosted em { color: var(--irop-good); }
 .irop .en-bar.boosted i span { background: var(--irop-good); }
 

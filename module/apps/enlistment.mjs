@@ -1,7 +1,7 @@
-import { IROP } from "../config.mjs";
+import { IROP, rankLocked } from "../config.mjs";
 import {
   STEPS, DEFAULT_IMG, blurb, speciesAttributes, rolePlan, backgroundPlan, skillsTaken, startingRanks, startingSkillsPicked, operativeName, stepIssues, operativeData,
-  stepsFor, rollMutations, rerollNegative, mutationsRolled, mutationIds, BOON_PICKS, boonPicks,
+  stepsFor, rollMutations, rerollNegative, mutationsRolled, mutationIds, BOON_PICKS, boonPicks, shiftPicks, shiftAdjust, shiftText,
   emptyTraining, trainingPlan, cleanTraining, recruitAttributes, mutationNeeds, mutationAdjust, withMutationRanks, CREATION_SKILL_CAP,
   psiTraining, emptyPsi, backgroundFits
 } from "../rules/enlistment.mjs";
@@ -119,7 +119,7 @@ export function enlistmentTrees(roleKey, items = game.items) {
 export function planFor(choices, { species, role, background }, items = game.items) {
   const boons = species?.system?.boons ? boonPicks(choices).map(k => boonFor(k, items)) : [];
   const adjust = mutationsPicked(choices, { species, role, background }, items);
-  const attributes = recruitAttributes(species, boons);
+  const attributes = recruitAttributes(species, boons, species?.system?.shifts ? shiftAdjust(choices) : {});
   for ( const [k, n] of Object.entries(adjust.attributes) ) attributes[k] += n;
   // A paraphysical recruit (2026-10-20): species or background, a free rank and a free power.
   const enabled = !species?.system?.noParaphysics && !!(species?.system?.paraphysical || background?.system?.paraphysical);
@@ -281,6 +281,7 @@ export class EnlistmentApp extends HandlebarsApplicationMixin(ApplicationV2) {
       backgroundSkill: EnlistmentApp.#onBackgroundSkill,
       perk: EnlistmentApp.#onPerk,
       boon: EnlistmentApp.#onBoon,
+      shift: EnlistmentApp.#onShift,
       rollMutations: EnlistmentApp.#onRollMutations,
       trainAttribute: EnlistmentApp.#onTrainAttribute,
       trainSkill: EnlistmentApp.#onTrainSkill,
@@ -321,7 +322,7 @@ export class EnlistmentApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** A recruit with nothing chosen yet. */
   static freshChoices() {
-    return { species: "", role: "", background: "", roleSkill: "", backgroundSkills: [], perk: "", firstName: "", lastName: "", callsign: "", img: DEFAULT_IMG, owner: "", mutations: null, mutationPicks: {}, boons: [], training: emptyTraining() };
+    return { species: "", role: "", background: "", roleSkill: "", backgroundSkills: [], perk: "", firstName: "", lastName: "", callsign: "", img: DEFAULT_IMG, owner: "", mutations: null, mutationPicks: {}, boons: [], shifts: { up: "", down: [] }, training: emptyTraining() };
   }
 
   /** The operative made, the request waiting on the GM's client, and the steps visited, by key. */
@@ -374,6 +375,9 @@ export class EnlistmentApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const boonList = species?.system?.boons ? boonPicks(c).map(k => ({ key: k, boon: boonFor(k) })) : [];
     const boonAdd = Object.fromEntries(boonList.map(b => [b.key, Number(b.boon.system.amount) || 0]));
     const boonText = boonList.map(b => `${IROP.attributes[b.key].label} +${boonAdd[b.key]}`).join(", ");
+    // Attribute shifts, for a species that takes them (2026-11-30).
+    const shiftAdd = species?.system?.shifts ? shiftAdjust(c) : {};
+    const shiftWords = species?.system?.shifts ? shiftText(c) : "";
     // Training: the plan, kept to what it allows as the choices above it change.
     const plan = planFor(c, { species, role, background });
     if ( !this.result ) c.training = cleanTraining(c.training, plan);
@@ -431,6 +435,17 @@ export class EnlistmentApp extends HandlebarsApplicationMixin(ApplicationV2) {
       })
     } : null;
 
+    const shiftPick = shiftPicks(c);
+    const shifts = (key === "shifts") ? {
+      up: IROP.attributeShift.up, down: IROP.attributeShift.down, downs: IROP.attributeShift.downs, lowered: shiftPick.down.length,
+      options: speciesAttributes(species?.system ?? {}).filter(a => !rankLocked(a.key)).map(a => {
+        const isUp = shiftPick.up === a.key;
+        const isDown = shiftPick.down.includes(a.key);
+        const after = a.value + (shiftAdd[a.key] ?? 0);
+        return { key: a.key, abbr: a.abbr, label: IROP.attributes[a.key].label, value: a.value, after, isUp, isDown, changed: isUp || isDown };
+      })
+    } : null;
+
     const training = (key === "training") ? await trainingContext(plan, this.perkTab, startingSkillsPicked(c, role, background)) : null;
     if ( training ) this.perkTab = training.tab;
 
@@ -461,10 +476,11 @@ export class EnlistmentApp extends HandlebarsApplicationMixin(ApplicationV2) {
           species: species?.name, role: role?.name, background: background?.name,
           skills: taken.length ? `${taken.length} skills${perkEntry ? ", a perk" : ""}` : "",
           mutations: mutationItems.length ? `${mutationItems.length} rolled` : "", boons: boonList.length ? `${boonList.length} picked` : "", identity: name,
+          shifts: (shiftPick.up || shiftPick.down.length) ? `${(shiftPick.up ? 1 : 0) + shiftPick.down.length} of ${1 + IROP.attributeShift.downs}` : "",
           training: plan.spent ? `${plan.spent} of ${plan.budget} XP` : ""
         }[st.key] ?? ""
       })),
-      mutations, boons, training,
+      mutations, boons, shifts, training,
       issue: issues[key], first: this.step === 0, last: key === "review",
       species: speciesCards,
       // The picked species' traits in full (2026-10-20).
@@ -484,14 +500,16 @@ export class EnlistmentApp extends HandlebarsApplicationMixin(ApplicationV2) {
         skills: rankText(trainedRanks),
         carriesMutations: !!s?.mutations, mutations: mutationItems.map(m => m.name).join(", "),
         grantsBoons: !!s?.boons, boons: boonText,
+        takesShifts: !!s?.shifts, shifts: shiftWords,
         training: trainedText, xp: (this.visited.has("training") || plan.spent) ? `${plan.spent} spent, ${plan.left} left` : "",
         health: s?.health ?? "", energy: s?.energy ?? "",
         // The bars show the boons on top of the species' attributes.
         bars: s ? speciesAttributes(s).map(a => {
           const pips = plan.attributes.find(x => x.key === a.key)?.pips ?? 0;
           const mutated = picked.attributes[a.key] ?? 0;
-          const value = a.value + (boonAdd[a.key] ?? 0) + (pips * IROP.attributeAdvance.perRank) + mutated;
-          return { ...a, value, boosted: !!boonAdd[a.key] || !!pips || (mutated > 0), lowered: mutated < 0, pct: Math.min(100, Math.round((value / 70) * 100)) };
+          const shifted = shiftAdd[a.key] ?? 0;
+          const value = a.value + (boonAdd[a.key] ?? 0) + (pips * IROP.attributeAdvance.perRank) + mutated + shifted;
+          return { ...a, value, boosted: !!boonAdd[a.key] || !!pips || (mutated > 0) || (shifted > 0), lowered: (mutated < 0) || (shifted < 0), pct: Math.min(100, Math.round((value / 70) * 100)) };
         }) : []
       },
       waiting: !!this.waiting,
@@ -500,7 +518,7 @@ export class EnlistmentApp extends HandlebarsApplicationMixin(ApplicationV2) {
         first: c.firstName, last: c.lastName, species: species?.name ?? "", role: role?.name ?? "", background: background?.name ?? "",
         perk: perkEntry ? (perkAbility(perkEntry)?.name ?? perkEntry.name) : "",
         enlisted: this.result.system?.details?.record?.enlisted ?? "",
-        mutations: mutationItems.map(m => m.name).join(", "), boons: boonText, training: trainedText,
+        mutations: mutationItems.map(m => m.name).join(", "), boons: boonText, shifts: shiftWords, training: trainedText,
         skills: rankText(trainedRanks)
       } : null,
       // After enlisting: the stores the GM opened for it.
@@ -646,6 +664,26 @@ export class EnlistmentApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if ( picks.includes(key) ) this.choices.boons = picks.filter(k => k !== key);
     else if ( picks.length < BOON_PICKS ) this.choices.boons = [...picks, key];
     else return ui.notifications.info(`${BOON_PICKS} boons, no attribute twice. Take one off to pick another.`);
+    return this.render();
+  }
+
+  /**
+   * An attribute shift on or off (2026-11-30). Up: the one raised, a click elsewhere moves it. Down:
+   * three lowered, never the raised one, a click toggles.
+   */
+  static #onShift(event, target) {
+    const key = target.dataset.attribute;
+    const dir = target.dataset.dir;
+    if ( !IROP.attributes[key] || rankLocked(key) ) return null;
+    const { up, down } = shiftPicks(this.choices);
+    if ( dir === "up" ) {
+      this.choices.shifts = { up: (up === key) ? "" : key, down: down.filter(k => k !== key) };
+    } else {
+      if ( key === up ) return ui.notifications.info("That attribute is the one raised. Raise another first.");
+      if ( down.includes(key) ) this.choices.shifts = { up, down: down.filter(k => k !== key) };
+      else if ( down.length < IROP.attributeShift.downs ) this.choices.shifts = { up, down: [...down, key] };
+      else return ui.notifications.info(`${IROP.attributeShift.downs} lowered at most. Take one off to pick another.`);
+    }
     return this.render();
   }
 
