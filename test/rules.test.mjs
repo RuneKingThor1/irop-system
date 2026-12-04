@@ -1358,19 +1358,23 @@ check("disorientated both ways",
   check("perks: Pour it On! cannot miss and takes 3 ammo; Locked On brings it to 2", pour.attack.autoHit && (pour.attack.ammo === 2) && (pk.abilityAsUpgraded({ name: "Pour it On!", system: { energyCost: 6 } }, []).attack.ammo === 3));
   check("perks: upgrade text is cut at the next ability named", pk.upgradeText("Rally: All allies gain. Chained Shot: Heal 1.", "Rally", ["Chained Shot", "Pour it On!"]) === "All allies gain.");
   check("perks: armor rules, uses, and what each perk does in words",
-    eq(pk.armorPerks(ab(["Medium Armor Mastery I", "Full Regalia"])), { pct: { medium: 50 }, fullRegalia: true, drAll: {}, drByTier: {} }) && eq(pk.perkUses("Swift Hands"), { max: 2, per: "mission" })
+    eq(pk.armorPerks(ab(["Medium Armor Mastery I", "Full Regalia"])), { pct: { medium: 50 }, fullRegalia: true, drAll: {}, drByTier: {}, flat: {}, halfWeight: [], hidden: [], dodges: {}, dodgeReduction: {} }) && eq(pk.perkUses("Swift Hands"), { max: 2, per: "mission" })
       && /-4 to hit at Medium \(rifle, saw\)/.test(pk.automationText("Rifle and SAW Specialist I")) && /cannot miss/.test(pk.automationText("Pour it On!")) && (pk.automationText("Field Promotion") === ""));
 }
 
 // Role perks, all six doctrines (Johnald, 2026-10-18): every rule names a real perk, and the new pieces work.
 {
   const pk = await import("../module/rules/perks.mjs");
-  const { PERK_RULES } = await import("../module/rules/perk-rules.mjs");
+  const { PERK_RULES, WEAPON_LINES, weaponLinePerk, ARMOR_LINE_PERKS } = await import("../module/rules/perk-rules.mjs");
   const { perkKey } = await import("../module/rules/skill-trees.mjs");
   const fs = await import("node:fs");
   const all = JSON.parse(fs.readFileSync(new URL("../assets/data/sandbox-abilities.json", import.meta.url), "utf8"));
   const roles = ["Legionary", "Marauder", "Specialist", "Outrider", "Warmachine", "Vanguard"];
   const perkNames = new Set(all.filter(i => roles.includes(i.folder?.[1])).map(i => perkKey(i.name)));
+  // The General tree's weapon lines (2026-12-04) are made by dev/weapon-lines-macro.js, not the role data.
+  for ( const line of Object.keys(WEAPON_LINES) ) for ( const r of [1, 2] ) perkNames.add(perkKey(weaponLinePerk(line, r)));
+  // And its armor lines (2026-12-04), by dev/armor-lines-macro.js.
+  for ( const name of ARMOR_LINE_PERKS ) perkNames.add(perkKey(name));
   const missing = Object.keys(PERK_RULES).filter(n => !perkNames.has(perkKey(n)));
   check("perks: every rule is for a role perk that exists", missing.length === 0, missing.join(", "));
   const targets = Object.values(PERK_RULES).flatMap(r => Object.keys(r.upgrades ?? {}));
@@ -1737,6 +1741,19 @@ check("disorientated both ways",
       && (armorHp.armorHpGrant({ value: 8, worn: 5 }, 5).value === 10) && (armorHp.armorHpGrant({ value: 10, worn: 5 }, 5) === null)
       && (armorHp.armorHpClear({ value: 8, worn: 5, granted: 5 }).value === 5) && (armorHp.armorHpClear({ value: 2, worn: 5, granted: 5 }).value === 2)
       && (armorHp.armorHpClear({ value: 5, worn: 5, granted: 0 }) === null));
+  // A power's optimal range is a band (Johnald, 2026-12-04, option 2).
+  check("psi bands: a set band wins; blank reads the old tiles; 0 is Self",
+    (psi.powerBaseBand({ range: 8, paraphysics: { band: "medium" } }) === "medium") && (psi.powerBaseBand({ range: 8, paraphysics: {} }) === "short")
+      && (psi.powerBaseBand({ range: 10, paraphysics: {} }) === "medium") && (psi.powerBaseBand({ range: 0, paraphysics: {} }) === "self"));
+  check("psi bands: each piece that adds range moves the band one, up to Long",
+    (psi.powerBand({ paraphysics: { band: "short", rank: 2, rank2: { range: 2 } } }) === "medium")
+      && (psi.powerBand({ paraphysics: { band: "short", rank: 4, rank2: { range: 2 }, rank4: { range: 2 } } }) === "long")
+      && (psi.powerBand({ paraphysics: { band: "medium", rank: 4, rank2: { range: 1 }, rank4: { range: 4 } } }) === "long")
+      && (psi.powerBand({ paraphysics: { band: "short", rank: 1, rank2: { range: 2 } } }) === "short")
+      && (psi.trackText({ band: "short", rank: 2, rank2: { range: 2 } }) === "Range +1 band"));
+  check("psi bands: in the band or closer is in range, farther is out, past 40 is neither",
+    (psi.inPowerBand("medium", 5) === true) && (psi.inPowerBand("medium", 21) === true) && (psi.inPowerBand("medium", 22) === false)
+      && (psi.inPowerBand("short", 9) === false) && (psi.inPowerBand("long", 41) === null));
   check("A power's Armor HP adds up by rank, and half a modifier reads as its number",
     (psi.powerTotals({ rank: 4, armorHp: 5, rank4: { armorHp: 1 } }).armorHp === 6) && (psi.simplifyFormula("1d4 + floor(5 / 2) + 1") === "1d4 + 3"));
   check("A species that can never be paraphysical cannot be awakened, whatever the crystals",
@@ -1934,6 +1951,65 @@ check("disorientated both ways",
   check("loot: asking twice takes the ask back", eq(lt.toggleRequest(["a"], "b"), ["a", "b"]) && eq(lt.toggleRequest(["a", "b"], "a"), ["b"]));
   const n = lt.normalLoot({ open: 1, items: [{ id: "e1", data: { name: "x" } }, { id: "", data: {} }], currency: { credits: "12.7", alloys: -4 } });
   check("loot: a stored pile reads safely", (n.open === true) && (n.items.length === 1) && eq(n.items[0].requests, []) && eq(n.currency, { credits: 12, valuables: 0, alloys: 0 }));
+}
+
+
+// The General tree's weapon lines (Johnald, 2026-12-04): Rank 1 the fantasy, Rank 2 accuracy in the class's bands.
+{
+  const pk = await import("../module/rules/perks.mjs");
+  const { WEAPON_LINES, weaponLinePerk } = await import("../module/rules/perk-rules.mjs");
+  const ab = names => names.map((name, i) => ({ id: `w${i}`, name, system: { energyCost: 0, description: "", source: "generalist" } }));
+  const gun = (weaponClass, category = "ranged") => ({ system: { weaponClass, weaponType: "", category } });
+  const hit = (names, weapon, band) => pk.perkResult(pk.perkOptions(ab(names), { roll: "attack", weapon }), { band, melee: weapon.system.category === "melee" });
+  const sum = list => list.reduce((n, m) => n + m.value, 0);
+  const prec = hit([weaponLinePerk("precision", 1), weaponLinePerk("precision", 2)], gun("precision"), "long");
+  const precShort = hit([weaponLinePerk("precision", 2)], gun("precision"), "short");
+  const sat = hit([weaponLinePerk("saturation", 1)], gun("saturation"), "medium");
+  const satLong = hit([weaponLinePerk("saturation", 1)], gun("saturation"), "long");
+  const cq = hit([weaponLinePerk("closeQuarters", 1), weaponLinePerk("closeQuarters", 2)], gun("closeQuarters"), "short");
+  const wrong = hit([weaponLinePerk("rifles", 1), weaponLinePerk("rifles", 2)], gun("precision"), "medium");
+  const one = hit([weaponLinePerk("oneHanded", 1), weaponLinePerk("oneHanded", 2)], gun("oneHanded", "melee"), null);
+  const two = hit([weaponLinePerk("twoHanded", 1)], gun("twoHanded", "melee"), null);
+  check("weapon lines: seven lines, Natural, Chemthrower and Launchers have none",
+    eq(Object.keys(WEAPON_LINES), ["smallArms", "rifles", "saturation", "precision", "closeQuarters", "oneHanded", "twoHanded"]));
+  check("weapon lines: Precision +1 penetration, -5 at Long, nothing to hit at Short",
+    (prec.penetration === 1) && (sum(prec.attack) === -5) && (sum(precShort.attack) === 0));
+  check("weapon lines: Saturation +1 damage at Medium only; Close Quarters +1 damage and -5 at Short",
+    (sat.damage === 1) && (satLong.damage === 0) && (cq.damage === 1) && (sum(cq.attack) === -5));
+  check("weapon lines: a line does nothing for another class", (wrong.critDamage === 0) && (sum(wrong.attack) === 0));
+  check("weapon lines: One Handed critical -5 and -5 to hit in melee; Two Handed +1 damage",
+    (sum(one.critical) === -5) && (sum(one.attack) === -5) && (two.damage === 1));
+  const dodge = gear => pk.perkResult(pk.perkOptions(ab([weaponLinePerk("smallArms", 1)]), { roll: "dodge", gear }), {});
+  check("weapon lines: Small Arms Dodge -5 only with a Small Arm in hand",
+    (sum(dodge({ equippedClasses: ["smallArms"] }).dodge) === -5) && (sum(dodge({ equippedClasses: ["rifles"] }).dodge) === 0));
+}
+
+
+// The General tree's armor lines (Johnald, 2026-12-04): what the perks gather, and the load.
+{
+  const pk = await import("../module/rules/perks.mjs");
+  const cc = await import("../module/rules/concealment.mjs");
+  const ab = names => names.map((name, i) => ({ id: `r${i}`, name, system: { energyCost: 0, description: "", source: "generalist" } }));
+  const shield = pk.armorPerks(ab(["Shield Mastery I", "Shield Mastery II"]));
+  const old = pk.armorPerks(ab(["Shield Specialist I"]));
+  check("armor lines: Shield Mastery I and II, +1 DR, +5 Defense, +5 Armor HP on shields; the old Shield Specialist name still counts",
+    (shield.drAll.shield === 1) && eq(shield.flat.shield, { points: 5, defense: 5 }) && eq(old.flat.shield, { points: 2, defense: 3 }));
+  const opts = pk.armorLoadOptions(ab(["Light Armor Mastery I", "Heavy Armor Mastery II"]));
+  check("armor lines: Light Mastery I hides light armor, Heavy Mastery II halves heavy armor's weight",
+    eq(opts, { halfArmor: ["heavy"], hiddenArmor: ["light"] }));
+  const items = [
+    { id: "a", type: "armor", system: { equipped: true, stowed: false, armorClass: "light", weight: 4 } },
+    { id: "m", type: "mod", system: { installedOn: "a", weight: 1 } },
+    { id: "g", type: "weapon", system: { weight: 5 } },
+    { id: "h", type: "armor", system: { equipped: false, stowed: false, armorClass: "heavy", weight: 10 } }
+  ];
+  const plain = cc.concealmentLoad(items, 100);
+  const perked = cc.concealmentLoad(items, 100, { hiddenArmor: ["light"], halfArmor: ["heavy"] });
+  check("armor lines: worn light armor and its mod pass for clothing; heavy armor not worn counts in full",
+    (plain.visible === 20) && (perked.visible === 15) && (perked.hidden === 5), JSON.stringify(perked));
+  const worn = { id: "w", type: "armor", system: { equipped: true, stowed: false, armorClass: "heavy", weight: 10 } };
+  check("armor lines: worn heavy armor counts half with Mastery II, full without",
+    (cc.loadWeight(worn, { halfArmor: ["heavy"] }) === 5) && (cc.loadWeight(worn) === 10));
 }
 
 console.log(`${pass} passed, ${fail} failed`);

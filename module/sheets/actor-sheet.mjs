@@ -171,9 +171,9 @@ export function ammoSummary(a) {
   if ( a.damageBonus ) parts.push(`+ ${a.damageBonus} damage`);
   if ( a.accuracy ) parts.push(`Accuracy ${signed(a.accuracy)}`);
   if ( a.critical ) parts.push(`Crit ${signed(a.critical)}`);
-  if ( a.drBypass ) parts.push(`Bypasses ${a.drBypass} DR`);
   if ( a.shred ) parts.push(`Shred ${a.shred}`);
-  if ( a.penetration ) parts.push(`Penetration ${a.penetration}`);
+  const pen = (Number(a.penetration) || 0) + (Number(a.drBypass) || 0);
+  if ( pen ) parts.push(`Penetration ${signed(pen)}`);
   if ( a.ignoreDefense ) parts.push("Ignores Defense");
   if ( a.status ) {
     const name = IROP.statusEffects.find(e => e.id === a.status)?.name ?? a.status;
@@ -2779,14 +2779,16 @@ export function abilityCost(item, abilities) {
 
 /**
  * A ranged weapon's bands for its row (2026-11-14): Short always, the others when they reach any
- * tiles. The D.M. reads as the attack takes it: minus is easier.
+ * tiles (all three, now the tiles are standard, 2026-12-03). The D.M. reads as the attack takes it:
+ * minus is easier.
  */
 export function weaponRangeBands(ranges) {
   if ( !ranges ) return [];
   return Object.entries(IROP.rangeBands).filter(([k]) => (Number(ranges[k]?.tiles) || 0) || (k === "short")).map(([k, label]) => {
     const r = ranges[k] ?? {};
     const dm = Number(r.dm) || 0;
-    const tiles = Number(r.tiles) || 0;
+    // Standard bands show no tiles, just the name (Johnald, 2026-12-03); a chemthrower's own still do.
+    const tiles = r.standard ? 0 : (Number(r.tiles) || 0);
     const mods = r.mods?.length ? `, with ${r.mods.map(m => m.name).join(" and ")}` : "";
     return { key: k, label, tiles, dm: dm ? signed(dm) : "0", harder: dm > 0, easier: dm < 0,
       tip: `${label} range${tiles ? `, ${tiles} tiles` : ""}: ${dm ? signed(dm) : "no"} D.M. to hit${mods}` };

@@ -13,7 +13,7 @@ import { itemStats, typeLine } from "./store-sheet.mjs";
 import { formulaInWords } from "./actor-sheet.mjs";
 import { weaponPerkSummary } from "../rules/perks.mjs";
 import { perkContext } from "../rolls.mjs";
-import { stepValue, optionFromArchetype } from "../rules/paraphysics.mjs";
+import { stepValue, optionFromArchetype, powerBand, powerBaseBand } from "../rules/paraphysics.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ItemSheetV2 } = foundry.applications.sheets;
@@ -239,6 +239,8 @@ export class IropItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     const perkBanners = ["background", "species"].includes(item.type) ? await backgroundPerkBanners(item) : null;
     // What the hidden Details tab held, read only, under the description (2026-10-10).
     const itemFacts = itemFactsFor(item);
+    // What it costs, at the bottom of the description (Johnald, 2026-12-03).
+    const itemCost = itemCostFor(item);
     const attributes = Object.fromEntries(Object.entries(IROP.attributes).map(([k, a]) => [k, a.label]));
     if ( !this.showsEffects && context.tabs ) delete context.tabs.effects;
     return Object.assign(context, {
@@ -262,6 +264,10 @@ export class IropItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       powerTrackOptions: Object.fromEntries(Object.entries(IROP.powerTracks).map(([k, t]) => [k, t.label])),
       // A power's Ranks tab (2026-10-19).
       powerRanks: this.isPower ? powerRanksContext(system.paraphysics) : null,
+      // A power's optimal range is a band (2026-12-04): its own, before its ranks.
+      isPower: this.isPower,
+      powerBands: IROP.powerBands,
+      powerBaseBand: this.isPower ? powerBaseBand(system) : "",
       attributeOptions: Object.fromEntries(Object.entries(IROP.attributes).map(([k, a]) => [k, a.label])),
 
       speciesBonuses: (item.type === "species") ? Object.entries(IROP.disciplines).map(([key, label]) => ({ key, label,
@@ -277,6 +283,7 @@ export class IropItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       phaseRows: (item.type === "weapon") ? (system.phases ?? []).map((ph, i) => ({ ...ph, i,
         bands: Object.entries(IROP.rangeBands).map(([key, label]) => ({ key, label, tiles: ph.range?.[key]?.tiles, dm: ph.range?.[key]?.dm })) })) : null,
       phaseSaves: { "": "None", ...Object.fromEntries(Object.entries(IROP.attributes).map(([k, a]) => [k, a.label])) },
+      // The tiles are the same for every weapon and not shown (2026-12-03); a chemthrower keeps its own.
       rangeBands: Object.entries(IROP.rangeBands).map(([key, label]) => ({
         key, label, tiles: system.range?.[key]?.tiles, dm: system.range?.[key]?.dm
       })),
@@ -299,8 +306,9 @@ export class IropItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       skillChoices,
       perkBanners, perkBannersTitle: (item.type === "species") ? "Species perks" : "Background perks",
       itemFacts,
+      itemCost,
       // Anything under it: the description is as tall as its text.
-      hasExtras: !!(skillChoices?.skills.length || perkBanners?.length || itemFacts?.stats.length),
+      hasExtras: !!(skillChoices?.skills.length || perkBanners?.length || itemFacts?.stats.length || itemCost),
       // Descriptions are the GM's to write: players read them, with no editor at all, even on their
       // own character's copy (Johnald, 2026-10-10).
       readOnlyDescription: !this.isEditable,
@@ -843,6 +851,21 @@ export function itemFactsFor(item) {
 const signed = n => ((Number(n) > 0) ? `+${n}` : `${n}`);
 
 /**
+ * What a carried item costs (Johnald, 2026-12-03: "Items need to have a Cost section on the bottom
+ * part of the description"): one line per currency it is priced in and that may buy it, as the
+ * armory prints a price ("25 cr"). Null for items that are not carried objects.
+ * @returns {{lines: string[]}|null}
+ */
+export function itemCostFor(item) {
+  if ( !PHYSICAL.includes(item.type) ) return null;
+  const s = item.system ?? {};
+  const lines = Object.entries(IROP.currencies)
+    .filter(([key]) => ((Number(s.prices?.[key]) || 0) > 0) && (s.accepts?.[key] !== false))
+    .map(([key, c]) => `${Number(s.prices[key])} ${c.short}`);
+  return { lines };
+}
+
+/**
  * A perk's (an ability's) stats, as its Details tab sets them: what it is and where it comes from,
  * what it costs and reaches, and for a paraphysical attack its accuracy (as the D.M. it puts on the
  * roll: minus is easier) and damage, with formulas in words. Uses left are the character sheet's.
@@ -858,7 +881,8 @@ export function abilityFacts(item) {
     { label: "Tier", value: s.tree ? s.tier : "" },
     { label: "Action", value: (s.kind === "active") ? (IROP.actionTypes[s.actionType] ?? "") : "" },
     { label: "Energy", value: s.energyCost ? `${s.energyCost} EN` : "" },
-    { label: "Range", value: s.range ? tiles(s.range) : "" },
+    // A power's range is a band (2026-12-04); another ability's is still tiles.
+    { label: "Range", value: discipline ? (IROP.powerBands[powerBand(s)] ?? "") : (s.range ? tiles(s.range) : "") },
     { label: "Area", value: s.area ? tiles(s.area) : "" },
     { label: "Uses", value: s.uses?.max ? `${s.uses.max}` : "" },
     { label: "Prerequisites", value: s.prerequisites },
@@ -1145,7 +1169,7 @@ export function roleTreesContext(item, active = "", items = game.items) {
  */
 export function powerRanksContext(p) {
   const NUMBERS = [["accuracy", "Accuracy D.M.", "Minus makes it easier to hit"], ["potency", "Potency", "Added to a save power's D.M. on its target"],
-    ["energy", "Energy", "Added to its cost"], ["range", "Range", "Tiles added"], ["area", "Area", "Tiles of radius added"],
+    ["energy", "Energy", "Added to its cost"], ["range", "Range", "Above 0 moves its optimal range one band further"], ["area", "Area", "Tiles of radius added"],
     ["duration", "Duration", "Rounds added"], ["barrier", "Barrier", "Barrier points it grants, added to its own: lifts a target's barrier to at least this, never on top"],
     ["armorHp", "Armor HP", "Additive Armor HP it grants, added to its own"],
     ["defense", "Defense", "Added to the caster's Defense while the power lasts"], ["shred", "Shred", "Shred on its damage: bypasses that much DR and strips it from armor"]];

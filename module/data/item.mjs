@@ -1,4 +1,5 @@
 import { IROP } from "../config.mjs";
+import { guessWeaponType } from "../rules/weapon-types.mjs";
 import { slotPerks } from "../rules/perks.mjs";
 import { optionFromArchetype } from "../rules/paraphysics.mjs";
 
@@ -125,7 +126,8 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       penetration: int(0, { min: 0 }),
       // LIVE weapon tables list Destruction beside Shred and Penetration.
       destruction: int(0, { min: 0 }),
-      range: new fields.SchemaField({ short: band(), medium: band(), long: band(), extreme: band() }),
+      // Extreme dropped (2026-12-03); the tiles are the standard bands' except on a chemthrower.
+      range: new fields.SchemaField({ short: band(), medium: band(), long: band() }),
       blast: int(0, { min: 0 }),
       // The shape set down on the map for the blast (2026-10-09).
       template: choice(() => IROP.blastTemplates, "circle"),
@@ -168,7 +170,7 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
         accuracy: int(0),
         critChance: int(0),
         critDamage: int(0),
-        range: new fields.SchemaField({ short: band(), medium: band(), long: band(), extreme: band() }),
+        range: new fields.SchemaField({ short: band(), medium: band(), long: band() }),
         // The reach in tiles of the arc it cleaves; 0 means it does not cleave.
         cleave: int(0, { min: 0 }),
         // What each target hit saves on, and the status a failure takes.
@@ -210,6 +212,9 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       source.weaponClass = IROP.weaponClassMigrationByCategory[source.category]?.[old]
         ?? IROP.weaponClassMigration[old] ?? IROP.weaponClassByCategory[source.category] ?? "smallArms";
     }
+    // SMGs moved from Rifles to Close Quarters (2026-12-02); an untyped one is caught by name at
+    // ready (migrate-ammo.mjs), since the name is not in the system data.
+    if ( (source.weaponClass === "rifles") && (source.weaponType === "smg") ) source.weaponClass = "closeQuarters";
     return super.migrateData(source);
   }
 
@@ -349,9 +354,11 @@ export class GearData extends foundry.abstract.TypeDataModel {
         damageBonus: text(""),
         accuracy: int(0),
         critical: int(0),
+        // Folded into Penetration (2026-12-02): kept so old ammo reads, moved over at ready (migrate-ammo.mjs).
         drBypass: int(0, { min: 0 }),
         shred: int(0, { min: 0 }),
-        penetration: int(0, { min: 0 }),
+        // Penetration may go below 0 (2026-12-02): ammo that does worse against armor.
+        penetration: int(0),
         ignoreDefense: new fields.BooleanField({ initial: false }),
         status: new fields.StringField({ required: true, blank: true, initial: "",
           choices: () => ({ "": "None", ...Object.fromEntries(IROP.statusEffects.map(e => [e.id, e.name])) }) }),
@@ -408,6 +415,9 @@ export class AbilityData extends foundry.abstract.TypeDataModel {
     if ( p && (typeof p === "object") ) {
       const moved = { energy: "astrokinesis", form: "vitakinesis", cosmic: "astrokinesis" }[p.discipline];
       if ( moved ) p.discipline = moved;
+      // Range left the upgrades (2026-12-04): a power that had it has that slot blank, for the GM to refill.
+      if ( p.trackA === "range" ) p.trackA = "";
+      if ( p.trackB === "range" ) p.trackB = "";
       // Rank 3 offered as library keys, and the evolution as plain text, before each rank was the
       // GM's to write (2026-10-19): the keys become editable copies, the text the evolution's text.
       if ( Array.isArray(p.choices) && !Array.isArray(p.options) ) {
@@ -457,6 +467,8 @@ export class AbilityData extends foundry.abstract.TypeDataModel {
         // ability's Energy cost, its base at the rank that unlocks it.
         tier: int(1, { min: 1, max: 5 }),
         rank: int(1, { min: 0, max: 5 }),
+        // Its optimal range as a band (2026-12-04). Blank reads it from the old tiles (Range).
+        band: new fields.StringField({ required: true, blank: true, initial: "", choices: () => IROP.powerBands }),
         // The tracks are defaults only (2026-10-19): they fill Rank 2 and 4 where the GM leaves a field blank.
         trackA: new fields.StringField({ required: true, blank: true, initial: "", choices: () => trackChoices() }),
         trackB: new fields.StringField({ required: true, blank: true, initial: "", choices: () => trackChoices() }),

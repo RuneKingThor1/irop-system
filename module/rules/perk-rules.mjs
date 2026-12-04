@@ -16,7 +16,7 @@
  *               bands    range bands it needs; orMelee: true also counts melee attacks
  *               ammo     "special": only with special ammunition loaded
  *               wornArmor  an armor class worn; byTier: [values by that armor's tier]
- *               equippedType  a weapon type in hand (a shield)
+ *               equippedType  a weapon type in hand (a shield); equippedClass: a weapon class in hand
  *               valueFrom {attrs, factor}: the value is that many times the best of those attribute mods
  *               hpBelow  only against a target under this share of its HP (pre-ticked when it shows)
  *               situation  a tick box in the roll window, for what the system cannot see
@@ -30,7 +30,9 @@
  *             the form "Ability: ..." is added to that ability's card on its own.
  *   uses      {max | maxFrom, per: "mission"}: limited uses, refilled at Session start
  *   armor     worn armor: {pct: {class: % armor HP}, drAll: {class: DR}, drByTier: {class: [DR by tier]},
- *             fullRegalia}
+ *             fullRegalia, flat: {class: {points, defense}}, halfWeight: [class] (counts half its weight
+ *             while worn), hidden: [class] (passes for clothing at a checkpoint), dodges: {class: n}
+ *             (dodges per round), dodgeReduction: {class: n} (more off a hit on a successful dodge)}
  *   actor     on the character: {bonuses: {path under system.bonuses: n}, attributes: {key: n},
  *             critical: [attribute mods added to Critical]}
  *   slots     extra mod slots: [{types | classes | armorClass, value}]
@@ -56,6 +58,32 @@ const BURST_AXES = ["smg", "shotgun", "axe"];
 // ASSUMPTION: "hone" is a melee weapon's critical chance (a sharper edge crits more); "pierce" is penetration.
 const hone = (value, conditions) => ({ stat: "critical", value, ...conditions });
 
+
+/**
+ * The weapon lines of the General tree's Weapons tab (Johnald, 2026-12-04), replacing the role
+ * weapon specialists. Open to anyone; three ranks a line, by weapon class. Rank 1 touches the
+ * line's fantasy, Rank 2 is accuracy in the bands the class lives in, Rank 3 (a new ability) is not
+ * designed yet. Natural weapons, Chemthrowers and Launchers have no line (ruled).
+ */
+export const WEAPON_LINES = {
+  smallArms: { name: "Small Arms", rank1: [{ stat: "dodge", value: -5, equippedClass: "smallArms" }],
+    rank2: [{ stat: "attack", value: -5, classes: ["smallArms"], bands: ["short", "medium"] }] },
+  rifles: { name: "Rifles", rank1: [{ stat: "critDamage", value: 1, classes: ["rifles"] }],
+    rank2: [{ stat: "attack", value: -5, classes: ["rifles"], bands: ["short", "medium"] }] },
+  saturation: { name: "Saturation", rank1: [{ stat: "damage", value: 1, classes: ["saturation"], bands: ["medium"] }],
+    rank2: [{ stat: "attack", value: -5, classes: ["saturation"], bands: ["medium"] }] },
+  precision: { name: "Precision", rank1: [{ stat: "penetration", value: 1, classes: ["precision"] }],
+    rank2: [{ stat: "attack", value: -5, classes: ["precision"], bands: ["medium", "long"] }] },
+  closeQuarters: { name: "Close Quarters", rank1: [{ stat: "damage", value: 1, classes: ["closeQuarters"], bands: ["short"] }],
+    rank2: [{ stat: "attack", value: -5, classes: ["closeQuarters"], bands: ["short"] }] },
+  oneHanded: { name: "One Handed", rank1: [hone(-5, { classes: ["oneHanded"], melee: true })],
+    rank2: [{ stat: "attack", value: -5, classes: ["oneHanded"], melee: true }] },
+  twoHanded: { name: "Two Handed", rank1: [{ stat: "damage", value: 1, classes: ["twoHanded"], melee: true }],
+    rank2: [{ stat: "attack", value: -5, classes: ["twoHanded"], melee: true }] }
+};
+/** A weapon line perk's name, in Roman numerals (Johnald, 2026-12-04): "Small Arms Mastery I". */
+export const weaponLinePerk = (line, rank) => `${WEAPON_LINES[line].name} Mastery ${["I", "II", "III"][rank - 1]}`;
+
 export const PERK_RULES = {
 
   /* ================= Legionary ================= */
@@ -65,8 +93,9 @@ export const PERK_RULES = {
   "Effective Fire": { mods: [{ stat: "enemyDodge", value: 15 }] },
   "Executioner": { mods: [{ stat: "attack", value: -10, hpBelow: 25 }, { stat: "critical", value: -10, hpBelow: 25 }] },
   "Full Regalia": { armor: { fullRegalia: true } },
+  // Medium and Heavy Armor Mastery are the General tree's armor lines now (2026-12-04), see below.
   "Medium Armor Mastery I": { armor: { pct: { medium: 50 } } },
-  "Medium Armor Mastery II": { slots: [{ armorClass: "medium", value: 1 }] },
+  "Medium Armor Mastery II": { slots: [{ armorClass: "medium", value: 1 }], armor: { halfWeight: ["medium"] } },
   "Pour it On!": { attack: { autoHit: true, ammo: 3 } },
   "Rifle and SAW Specialist I": { mods: [{ stat: "attack", value: -4, types: ["rifle", "saw"], bands: ["medium"] }, { stat: "critDamage", value: 1, types: ["rifle", "saw"] }] },
   "Rifle and SAW Specialist II": { mods: [{ stat: "attack", value: -3, types: ["rifle", "saw"], bands: ["short", "medium"] }, { stat: "critDamage", value: 1, types: ["rifle", "saw"] }] },
@@ -214,7 +243,7 @@ export const PERK_RULES = {
   "Get Some!": { upgrades: { "Area Suppression": { ammoDelta: -1 }, "Walk'em Down": { accuracyTo: -10 } } },
   "One Man Army": { upgrades: { "Walk'em Down": { accuracyTo: 0 }, "Area Suppression": { energy: -1 } } },
   "Heavy Armor Mastery I": { armor: { pct: { heavy: 50 } } },
-  "Heavy Armor Mastery II": { armor: { drAll: { heavy: 1 } } },
+  "Heavy Armor Mastery II": { armor: { drAll: { heavy: 1 }, halfWeight: ["heavy"] } },
   "LMG Specialist I": { mods: [{ stat: "attack", value: -3, types: ["lmg"], bands: ["medium", "long"] }, { stat: "critDamage", value: 1, types: ["lmg"] }] },
   "LMG Specialist II": { mods: [{ stat: "attack", value: -3, types: ["lmg"], bands: ["medium", "long"] }] },
   "SAW Specialist I": { mods: [{ stat: "attack", value: -3, types: ["saw"], bands: ["short", "medium"] }, { stat: "critDamage", value: 1, types: ["saw"] }] },
@@ -263,5 +292,26 @@ export const PERK_RULES = {
   "Oceans of Xeno Blood": { mods: [{ stat: "damage", value: 1, valueFrom: { attrs: ["str"], factor: 0.5 }, situation: "Against your chosen alien species" }] },
   "Whirlwind Strike": { attack: { melee: true } },
   /* ---- Knight ---- */
-  "Open them Up": { attack: {} }
+  "Open them Up": { attack: {} },
+
+  /* ================= General: Weapons ================= */
+  ...Object.fromEntries(Object.entries(WEAPON_LINES).flatMap(([line, l]) => [
+    // aka: the first names, "Small Arms Mastery (1)", for any copy made before the rename.
+    [weaponLinePerk(line, 1), { mods: l.rank1, aka: [`${l.name} Mastery (1)`] }],
+    [weaponLinePerk(line, 2), { mods: l.rank2, aka: [`${l.name} Mastery (2)`] }]
+  ])),
+
+  /* ================= General: Armor ================= */
+  // The armor lines (Johnald, 2026-12-04), two ranks each, open to anyone. Medium and Heavy Armor
+  // Mastery keep their entries above (once the Legionary's and the Warmachine's), with the carry cost
+  // halved while worn added to Rank II. Shield Mastery was the Vanguard's Shield Specialist; its "ignores
+  // 1 Shred" is applied by hand, as Shred is.
+  "Light Armor Mastery I": { armor: { hidden: ["light"] } },
+  "Light Armor Mastery II": { armor: { dodges: { light: 1 }, dodgeReduction: { light: 1 } } },
+  "Shield Mastery I": { armor: { drAll: { shield: 1 }, flat: { shield: { defense: 3, points: 2 } } }, aka: ["Shield Specialist I"] },
+  "Shield Mastery II": { armor: { flat: { shield: { defense: 2, points: 3 } } }, aka: ["Shield Specialist II"] }
 };
+
+/** The armor lines' perks, in tree order (2026-12-04). */
+export const ARMOR_LINE_PERKS = ["Light Armor Mastery I", "Light Armor Mastery II", "Medium Armor Mastery I", "Medium Armor Mastery II",
+  "Heavy Armor Mastery I", "Heavy Armor Mastery II", "Shield Mastery I", "Shield Mastery II"];

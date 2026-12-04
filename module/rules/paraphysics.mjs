@@ -1,4 +1,5 @@
 import { IROP } from "../config.mjs";
+import { rangeBandFor } from "./mods.mjs";
 
 /**
  * Paraphysics, the Progression Framework Draft 0.6 (Johnald, 2026-10-18 and 19; docs/paraphysics).
@@ -146,10 +147,12 @@ export function chosenEvolution(p) {
  */
 export function powerTotals(p) {
   const rank = Number(p?.rank) || 0;
-  const out = { accuracy: 0, potency: 0, energy: 0, range: 0, duration: 0, area: 0, barrier: Number(p?.barrier) || 0, armorHp: Number(p?.armorHp) || 0, defense: 0, shred: 0, damage: [], damageType: "",
+  const out = { accuracy: 0, potency: 0, energy: 0, range: 0, rangeSteps: 0, duration: 0, area: 0, barrier: Number(p?.barrier) || 0, armorHp: Number(p?.armorHp) || 0, defense: 0, shred: 0, damage: [], damageType: "",
     concentration: !!p?.concentration, steadfast: false, evolvedName: "", option: null, evolution: null, lines: [] };
   const add = (src, label) => {
     for ( const f of POWER_FIELDS ) out[f] += Number(src[f]) || 0;
+    // Any range a piece adds moves the band one further (2026-12-04), whatever the number.
+    if ( (Number(src.range) || 0) > 0 ) out.rangeSteps += 1;
     const d = damagePart(src.damage);
     if ( d ) out.damage.push(d);
     if ( src.text ) out.lines.push(`${label}: ${String(src.text).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()}`);
@@ -354,7 +357,43 @@ export function optionFromArchetype(key, id) {
     duration: 0, area: 0, defense: 0, shred: 0, anchored: false, steadfast: false, optionalEnergy: false, adaptive: false, ...(a.changes ?? {}) };
 }
 
-/** What a power's ranks add, in words: "Accuracy -10, Damage + 1d4, Range +4". */
+/** The band order a power's range climbs through (2026-12-04). */
+export const POWER_BAND_ORDER = ["self", "short", "medium", "long"];
+
+/**
+ * A power's own band, before its ranks (2026-12-04): the band set on it, or, where none is, the band
+ * its old tile range falls in (0 tiles is Self, past 40 is Long).
+ * @param {object} system   The ability's system data
+ */
+export function powerBaseBand(system) {
+  const set = system?.paraphysics?.band;
+  if ( set && POWER_BAND_ORDER.includes(set) ) return set;
+  const tiles = Number(system?.range) || 0;
+  return (tiles > 0) ? (rangeBandFor(tiles) ?? "long") : "self";
+}
+
+/**
+ * A power's optimal range band at its rank (2026-12-04): its own band moved one further for each rank,
+ * option or evolution that adds range, up to Long.
+ * @param {object} system   The ability's system data
+ * @returns {"self"|"short"|"medium"|"long"}
+ */
+export function powerBand(system) {
+  const i = POWER_BAND_ORDER.indexOf(powerBaseBand(system)) + powerTotals(system?.paraphysics).rangeSteps;
+  return POWER_BAND_ORDER[Math.min(POWER_BAND_ORDER.length - 1, i)];
+}
+
+/**
+ * Whether a target some distance away is in a power's optimal range (2026-12-04): in its band or
+ * closer. Null past the 40 tile limit (out of range altogether).
+ */
+export function inPowerBand(band, tiles) {
+  const at = rangeBandFor(tiles);
+  if ( !at ) return null;
+  return POWER_BAND_ORDER.indexOf(at) <= POWER_BAND_ORDER.indexOf(band);
+}
+
+/** What a power's ranks add, in words: "Accuracy -10, Damage + 1d4, Range +1 band". */
 export function trackText(p) {
   const t = powerTotals(p);
   const sign = n => (n > 0 ? `+${n}` : `${n}`);
@@ -362,7 +401,7 @@ export function trackText(p) {
     t.accuracy ? `Accuracy ${sign(Math.max(P().accuracyCeiling, t.accuracy))}` : "",
     t.potency ? `Potency ${sign(t.potency)}` : "",
     t.damage.length ? `Damage + ${t.damage.join(" + ")}` : "",
-    t.range ? `Range ${sign(t.range)}` : "",
+    t.rangeSteps ? `Range +${t.rangeSteps} band${t.rangeSteps === 1 ? "" : "s"}` : "",
     t.area ? `Area ${sign(t.area)}` : "",
     t.duration ? `Duration ${sign(t.duration)}` : "",
     t.barrier ? `Barrier ${t.barrier}` : "",

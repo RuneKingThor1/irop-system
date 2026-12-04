@@ -6,7 +6,7 @@ import { armorPerks, armorDrAll, actorPerks } from "../rules/perks.mjs";
 import { IROP } from "../config.mjs";
 import { attributeModifier, buildPool } from "../rules/dynosrs.mjs";
 import { houseRules } from "../settings.mjs";
-import { concealmentLoad } from "../rules/concealment.mjs";
+import { concealmentLoad, loadWeight } from "../rules/concealment.mjs";
 import { speciesParaphysics, disciplineStates, schoolsHeld } from "../rules/paraphysics.mjs";
 import { armorHpMax } from "../rules/armor.mjs";
 
@@ -292,14 +292,21 @@ export class CombatantData extends foundry.abstract.TypeDataModel {
     const v = this.vitals;
 
     // Equipped armor feeds armor points, defense, barrier, damage reduction, mobility and dodges.
-    const armor = { points: 0, defense: 0, barrier: 0, dodges: 0, dodge: 0, dr: {}, move: Object.fromEntries(Object.keys(IROP.speeds).map(k => [k, 0])) };
+    const armor = { points: 0, defense: 0, barrier: 0, dodges: 0, dodge: 0, dodgeReduction: 0, dr: {}, move: Object.fromEntries(Object.keys(IROP.speeds).map(k => [k, 0])) };
     // Role perks on worn armor (2026-10-18): Medium Armor Mastery's extra armor HP, Full Regalia's DR.
     const perks = armorPerks(this.parent.items.filter(i => i.type === "ability"));
     for ( const item of this.parent.items ) {
       // Worn and not stowed (2026-10-08): stowing takes armor off, but older data may carry both.
       if ( (item.type !== "armor") || !item.system.equipped || item.system.stowed ) continue;
-      const pct = perks.pct[item.system.armorClass] ?? 0;
+      const cls = item.system.armorClass;
+      const pct = perks.pct[cls] ?? 0;
       armor.points += item.system.points + (pct ? Math.ceil(item.system.points * pct / 100) : 0);
+      // The armor lines (2026-12-04): Shield Mastery's Defense and Armor HP, Light Armor Mastery II's
+      // extra dodge and dodge reduction, while armor of that class is worn.
+      armor.points += perks.flat[cls]?.points ?? 0;
+      armor.defense += perks.flat[cls]?.defense ?? 0;
+      armor.dodges += perks.dodges[cls] ?? 0;
+      armor.dodgeReduction += perks.dodgeReduction[cls] ?? 0;
       if ( perks.fullRegalia && (item.system.armorClass === "medium") ) {
         const slots = Number(item.system.slots) || 0;
         const fitted = this.parent.items.filter(i => (i.type === "mod") && (i.system.installedOn === item.id)).length;
@@ -336,7 +343,7 @@ export class CombatantData extends foundry.abstract.TypeDataModel {
     this.armorDodge = armor.dodge;
     this.initiativeBonus = this.bonuses.initiative;
     // What a successful dodge takes off a hit (Johnald, 2026-11-14): 3, minimum 1 damage left.
-    this.dodgeReduction = Math.max(0, DODGE.reduction + (Number(this.bonuses.dodgeReduction) || 0));
+    this.dodgeReduction = Math.max(0, DODGE.reduction + (Number(this.bonuses.dodgeReduction) || 0) + armor.dodgeReduction);
     this.throwRange = d.throwRange(mods);
 
     // Sprint comes from the unarmored Run; armor and effect bonuses add flat per speed.
@@ -350,12 +357,13 @@ export class CombatantData extends foundry.abstract.TypeDataModel {
 
     // Carried weight: everything with weight that is not stowed away. A grenade or rocket
     // loaded in a launcher still weighs what it did until it is fired (Johnald, 2026-10-09).
+    // Worn medium or heavy armor counts half with Mastery II (2026-12-04).
+    const load = { halfArmor: perks.halfWeight, hiddenArmor: perks.hidden };
     let carried = 0;
     for ( const item of this.parent.items ) {
       const s = item.system;
       if ( (s.weight === undefined) || s.stowed ) continue;
-      carried += s.weight * (s.quantity ?? 1);
-      for ( const shot of (Array.isArray(s.loaded) ? s.loaded : []) ) carried += Number(shot?.system?.weight) || 0;
+      carried += loadWeight(item, load);
     }
     this.carry = { value: Math.round(carried * 10) / 10, max: d.carry(mods) + this.bonuses.carry };
     this.carry.over = this.carry.value > this.carry.max;
@@ -364,7 +372,7 @@ export class CombatantData extends foundry.abstract.TypeDataModel {
     const speciesName = this.species?.name ?? "";
     const fromSpecies = Number(IROP.concealment.speciesBonus?.[speciesName]) || 0;
     this.concealment = {
-      ...concealmentLoad(this.parent.items, this.carry.max),
+      ...concealmentLoad(this.parent.items, this.carry.max, load),
       bonus: fromSpecies + (Number(this.bonuses.concealment) || 0),
       // At one place only, from effects (2026-10-11).
       bonusAt: Object.fromEntries(Object.keys(IROP.concealment.places).map(k => [k, Number(this.bonuses.concealmentAt?.[k]) || 0])),

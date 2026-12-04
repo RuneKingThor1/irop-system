@@ -19,10 +19,9 @@
       <input type="number" name="system.ammo.accuracy" value="{{system.ammo.accuracy}}"></label>
     <label data-tooltip="D.M. on the critical roll: minus makes a crit likelier"><span>Crit D.M.</span>
       <input type="number" name="system.ammo.critical" value="{{system.ammo.critical}}"></label>
-    <label data-tooltip="Damage reduction the target ignores"><span>Bypass DR</span>
-      <input type="number" name="system.ammo.drBypass" value="{{system.ammo.drBypass}}"></label>
     <label><span>Shred</span><input type="number" name="system.ammo.shred" value="{{system.ammo.shred}}"></label>
-    <label><span>Penetration</span><input type="number" name="system.ammo.penetration" value="{{system.ammo.penetration}}"></label>
+    <label data-tooltip="DR the target ignores, added to the weapon's own. Below 0 makes armor count for more"><span>Penetration</span>
+      <input type="number" name="system.ammo.penetration" value="{{system.ammo.penetration}}"></label>
     <label data-tooltip="Status the target gains when the damage is applied"><span>Status on hit</span>
       <select name="system.ammo.status">{{selectOptions ammoStatuses selected=system.ammo.status}}</select></label>
     <label data-tooltip="The status's value, X in Frostbite (X)"><span>Status value</span>

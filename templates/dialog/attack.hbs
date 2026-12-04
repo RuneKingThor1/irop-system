@@ -21,6 +21,7 @@
     {{#each ranges as |r|}}
     <label class="pill"><input type="radio" name="range" value="{{r.key}}" {{checked r.checked}}><span>{{r.label}}</span></label>
     {{/each}}
+    {{#if rangeNote}}<p class="hint {{#if outOfRange}}warn{{/if}}">{{rangeNote}}</p>{{/if}}
   </fieldset>
   {{/if}}
 
@@ -52,9 +53,10 @@
     <legend>Paraphysics</legend>
     {{#if power.track}}<p class="perk-auto"><i class="fa-solid fa-check"></i> Power rank {{power.rank}}: Accuracy {{power.trackText}}</p>{{/if}}
     <div class="choice-row psi-range">
-      <label class="pill" data-tooltip="Twice your casting modifier"><input type="radio" name="psi.range" value="in" checked><span>In optimal range{{#if power.range}} ({{power.range}} tiles){{/if}} <em>{{power.optimalText}}</em></span></label>
-      <label class="pill"><input type="radio" name="psi.range" value="out"><span>Out of optimal range <em>{{power.outOfRangeText}}</em></span></label>
+      <label class="pill" data-tooltip="Twice your casting modifier"><input type="radio" name="psi.range" value="in" {{checked power.inBand}}><span>In optimal range{{#if power.bandLabel}} ({{power.bandLabel}} or closer){{/if}} <em>{{power.optimalText}}</em></span></label>
+      <label class="pill"><input type="radio" name="psi.range" value="out" {{checked power.outBand}}><span>Out of optimal range <em>{{power.outOfRangeText}}</em></span></label>
     </div>
+    {{#if power.rangeNote}}<p class="hint {{#if power.outOfReach}}warn{{/if}}">{{power.rangeNote}}</p>{{/if}}
     {{#if power.focusValue}}
     <label data-tooltip="A focus and the power's Accuracy share a -25 ceiling.">
       <input type="checkbox" name="psi.focus" {{checked power.hasFocus}}><span>Paraphysical focus{{#unless power.hasFocus}} (none carried){{/unless}}</span><em>{{power.focusText}}</em></label>

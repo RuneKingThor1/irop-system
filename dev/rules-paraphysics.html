@@ -29,7 +29,7 @@
     <li>They gain 1 rank in a discipline of their choice.</li>
     <li>They may learn one power within that discipline, at Rank 1.</li>
   </ul>
-  <p>The granted rank opens two power slots. The granted power fills one, and the other waits for a psycrystal. From that point forward they advance on the same tracks as anyone else.</p>
+  <p>The granted rank opens two power slots. The granted power fills one, and the other waits for a psycrystal. From that point forward they advance on the same upgrades as anyone else.</p>
 
   <h3>By Species</h3>
   <div class="tbl-wrap"><table>
@@ -105,7 +105,7 @@
     <thead><tr><th>Rank</th><th>Cost</th><th>What It Does</th></tr></thead>
     <tbody>
       <tr><td class="row-head">1 Unlock</td><td class="mono">1 Crystal</td><td>The power exists and is usable. Requires discipline rank at least equal to the power's tier, and an open slot in that discipline. Nothing stops a caster filling a new slot with a lower tier power.</td></tr>
-      <tr><td class="row-head">2 Advancement</td><td class="mono">20 XP</td><td>The first step on the power's tracks: Accuracy -10, Potency +4.</td></tr>
+      <tr><td class="row-head">2 Advancement</td><td class="mono">20 XP</td><td>The first step on the power's upgrades: Accuracy -10, Potency +4.</td></tr>
       <tr><td class="row-head">3 Choice</td><td class="mono">40 XP</td><td>Select one modification from those the power offers. The power's only choice node, and it is permanent.</td></tr>
       <tr><td class="row-head">4 Advancement</td><td class="mono">60 XP</td><td>The second and larger step: Accuracy a further -15 (-25 total), Potency a further +6 (+10 total).</td></tr>
       <tr><td class="row-head">5 Evolution</td><td class="mono">1 Crystal</td><td>The power reaches its final form, written for that power alone. Where a power offers more than one evolution you pick one, and the choice is permanent.</td></tr>
@@ -113,17 +113,16 @@
   </table></div>
   <p>A full power costs <strong>120 XP and 2 crystals</strong>. Each power writes out its own ranks, so its card is the final word on what it gains at each one.</p>
 
-  <h3>Profile Tracks</h3>
-  <p>Each power advances along two of five tracks, chosen to suit what the power is for. No power advances all five.</p>
+  <h3>Upgrades</h3>
+  <p>Each power advances along two of four upgrades, its Main Upgrade and its Side Upgrade, chosen to suit what the power is for. No power advances all four.</p>
   <div class="tbl-wrap"><table>
-    <caption>The Five Tracks</caption>
-    <thead><tr><th>Track</th><th>What It Moves</th></tr></thead>
+    <caption>The Four Upgrades</caption>
+    <thead><tr><th>Upgrade</th><th>What It Moves</th></tr></thead>
     <tbody>
       <tr><td class="row-head">Accuracy</td><td>Attack D.M. on the d100 casting roll. -10 at Rank 2, -25 total at Rank 4.</td></tr>
       <tr><td class="row-head">Potency</td><td>D.M. imposed on the target's saving throw. +4 at Rank 2, +10 total at Rank 4.</td></tr>
       <tr><td class="row-head">Damage</td><td>Dice or flat bonus on damaging powers.</td></tr>
       <tr><td class="row-head">Duration</td><td>Rounds an effect persists, where applicable.</td></tr>
-      <tr><td class="row-head">Range</td><td>Optimal range band in tiles.</td></tr>
     </tbody>
   </table></div>
 
@@ -160,29 +159,29 @@
     <caption>Modifiers on a Paraphysical Attack</caption>
     <thead><tr><th>Source</th><th>Value</th></tr></thead>
     <tbody>
-      <tr><td class="row-head">Power rank (Accuracy track)</td><td>-10 at Rank 2, -25 at Rank 4</td></tr>
+      <tr><td class="row-head">Power rank (Accuracy upgrade)</td><td>-10 at Rank 2, -25 at Rank 4</td></tr>
       <tr><td class="row-head">In Optimal Range</td><td>2x casting modifier</td></tr>
-      <tr><td class="row-head">Out of Optimal Range</td><td>+15. Optimal range is set per power.</td></tr>
-      <tr><td class="row-head">Paraphysical focus</td><td>-20, sharing the -25 ceiling with the Accuracy track</td></tr>
+      <tr><td class="row-head">Out of Optimal Range</td><td>+15. Each power has an optimal range band: Self, Short, Medium or Long, as for weapons. A target in that band or closer is in Optimal Range; farther is out. 40 tiles at most. A Rank 3 option or evolution that adds range moves the band one further, up to Long.</td></tr>
+      <tr><td class="row-head">Paraphysical focus</td><td>-20, sharing the -25 ceiling with the Accuracy upgrade</td></tr>
       <tr><td class="row-head">Cover</td><td>+30 half, +45 full</td></tr>
       <tr><td class="row-head">Target armor Defense</td><td>As armor</td></tr>
     </tbody>
   </table></div>
   <div class="example">
     <div class="el">Example // Gravbolt</div>
-    <p>Ragnar casts Gravbolt (Rank 4, Accuracy track at -25) against a GENESIS trooper in half cover, In Optimal Range. His Charisma is 55, so his modifier is 5.</p>
+    <p>Ragnar casts Gravbolt (Rank 4, Accuracy upgrade at -25) against a GENESIS trooper in half cover, In Optimal Range. His Charisma is 55, so his modifier is 5.</p>
     <div class="calc">1d100 - 25 (Power Rank) - 10 (2x CHA, IOR) + 6 (Trooper Armor) + 30 (Half Cover)</div>
     <div class="calc">Rolls 46 // 46 - 35 + 36 = 47</div>
-    <p>47 is at or under 55. Gravbolt hits. A focus would add nothing here: at Rank 4 the Accuracy track already fills the -25 ceiling.</p>
+    <p>47 is at or under 55. Gravbolt hits. A focus would add nothing here: at Rank 4 the Accuracy upgrade already fills the -25 ceiling.</p>
   </div>
 
   <h3>The Paraphysical Focus</h3>
-  <p>A focus gives -20 on attack powers, but the focus and the Accuracy track together never exceed -25. It carries a fledgling power and is redundant for a power at Rank 4. Because the ceiling is per power, a caster with several low rank powers keeps wanting one.</p>
+  <p>A focus gives -20 on attack powers, but the focus and the Accuracy upgrade together never exceed -25. It carries a fledgling power and is redundant for a power at Rank 4. Because the ceiling is per power, a caster with several low rank powers keeps wanting one.</p>
   <p>The focus counts against carry capacity, cannot be concealed, and is not expected to take mods. A low rank caster on an infiltration mission chooses between the focus and getting through the checkpoint.</p>
 
   <h3>Saving Throw Powers</h3>
   <p>The target rolls 1d100 and must land at or under the attribute the power tests. The caster adds to that roll:</p>
-  <div class="calc">Save D.M. = casting modifier + Potency track (+4 at Rank 2, +10 at Rank 4)</div>
+  <div class="calc">Save D.M. = casting modifier + Potency upgrade (+4 at Rank 2, +10 at Rank 4)</div>
 
   <h3>Damage and Defenses</h3>
   <ul class="clean">

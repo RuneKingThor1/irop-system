@@ -1,12 +1,12 @@
 import { IROP } from "./config.mjs";
 import { DICE, DICE_ORDER, DIFFICULTY, BANK_CAP } from "./rules/dynosrs.mjs";
-import { rangesWithMods } from "./rules/mods.mjs";
+import { rangesWithMods, rangeBandFor } from "./rules/mods.mjs";
 import { phasedStats } from "./rules/phases.mjs";
 import { weaponTypeOf } from "./rules/weapon-types.mjs";
 import { OUT_OF_TURN } from "./rules/perk-rules.mjs";
 import { perkOptions, perkResult, perkWaivers, perkRule, perkUses, abilityAsUpgraded, perkBlast, attackAccuracy, chemPerks, dieUp, weaponPerkSummary, gearCharges, requiredAbility } from "./rules/perks.mjs";
 import { perkKey } from "./rules/skill-trees.mjs";
-import { powerAccuracy, powerSaveDm, needsConcentration, trackText, powerTotals, barrierGrant, optionalNodes, castPower } from "./rules/paraphysics.mjs";
+import { powerAccuracy, powerSaveDm, needsConcentration, trackText, powerTotals, barrierGrant, optionalNodes, castPower, powerBand, inPowerBand } from "./rules/paraphysics.mjs";
 import { isFocus } from "./rules/concealment.mjs";
 import { startConcentration, concentrationOn } from "./concentration.mjs";
 import { startTimed } from "./durations.mjs";
@@ -160,6 +160,28 @@ export function specialAmmoOf(item) {
  * @param {boolean} [options.optional]   An area weapon: no target is fine
  * @returns {{name?: string|null, uuid?: string|null, defense?: number, warning?: string, area?: boolean}}
  */
+/**
+ * Tiles from the attacker's token to the one targeted token, on the scene being viewed, as the grid
+ * counts them (2026-12-03). Null when either is not on the map or more than one is targeted.
+ * @param {Actor} actor
+ * @returns {number|null}
+ */
+function targetDistance(actor, targets = game.user.targets) {
+  try {
+    const list = Array.from(targets ?? []);
+    if ( list.length !== 1 ) return null;
+    const to = list[0];
+    const from = actor?.token?.object ?? actor?.getActiveTokens?.(false, false)?.find(t => t.scene === canvas.scene)
+      ?? actor?.getActiveTokens?.()?.find(t => t.document?.parent === canvas.scene);
+    if ( !from || !to || !canvas?.grid ) return null;
+    const path = canvas.grid.measurePath([from.center, to.center]);
+    const n = Number(path?.spaces ?? (path?.distance / (canvas.grid.distance || 1)));
+    return Number.isFinite(n) ? Math.round(n) : null;
+  } catch ( err ) {
+    return null;
+  }
+}
+
 export function attackTarget(targets = game.user.targets, { optional = false } = {}) {
   const list = Array.from(targets ?? []);
   if ( optional && (list.length !== 1) ) {
@@ -300,8 +322,8 @@ export function attackProfile(item, { projectile = 0 } = {}) {
       if ( special.damageType ) damage.type = special.damageType;
       if ( special.damageBonus ) damage.formula = `${damage.formula} + ${special.damageBonus}`;
       damage.shred += special.shred;
-      damage.penetration += special.penetration;
-      damage.drBypass = special.drBypass;
+      // Bypass DR folded into Penetration (2026-12-02); an old item's is counted until it is moved over.
+      damage.penetration += special.penetration + (special.drBypass ?? 0);
       if ( special.status ) damage.status = { id: special.status, value: special.statusValue, ammo: special.name };
     }
     return {
@@ -314,7 +336,8 @@ export function attackProfile(item, { projectile = 0 } = {}) {
       thrown: s.category === "thrown",
       paraphysical: false,
       // The bands with the fitted mods' D.M. added: a Reflex Sight is -5 at Medium (2026-10-17).
-      ranges: s.category === "ranged" ? rangesWithMods(phase.range, fittedMods(item)) : null,
+      // Standard tiles for every band (2026-12-03); a chemthrower keeps its own.
+      ranges: s.category === "ranged" ? rangesWithMods(phase.range, fittedMods(item), { ownTiles: s.feed === "fuel" }) : null,
       critChance: phase.critical.chance,
       phase: phase.phase ? phase : null,
       damage,
@@ -385,7 +408,8 @@ export function perkContext(actor) {
     attributes: Object.fromEntries(Object.entries(actor?.system?.attributes ?? {}).map(([k, a]) => [k, Number(a.mod) || 0])),
     gear: {
       armor: items.filter(i => (i.type === "armor") && i.system.equipped && !i.system.stowed).map(i => ({ armorClass: i.system.armorClass, tier: i.system.tier })),
-      equipped: items.filter(i => (i.type === "weapon") && i.system.equipped && !i.system.stowed).map(i => i.system.weaponType)
+      equipped: items.filter(i => (i.type === "weapon") && i.system.equipped && !i.system.stowed).map(i => i.system.weaponType),
+      equippedClasses: items.filter(i => (i.type === "weapon") && i.system.equipped && !i.system.stowed).map(i => i.system.weaponClass)
     }
   };
 }
@@ -402,9 +426,18 @@ export function powerAttack(actor, item) {
   const track = powerAccuracy(p).track;
   const focusValue = powerAccuracy(p, { focus: true }).focus;
   const optimal = -(IROP.paraphysics.optimalRangeTimes * mod);
+  // Its optimal range is a band (2026-12-04); the target is measured against it when it can be.
+  const band = powerBand(item.system);
+  const measured = targetDistance(actor);
+  const inBand = (measured === null) ? true : inPowerBand(band, measured);
   return {
     rank: p.rank, track, trackText: signed(track), hasFocus, focusValue, focusText: signed(focusValue),
-    optimal, optimalText: signed(optimal), range: (Number(item.system.range) || 0) + powerTotals(p).range,
+    optimal, optimalText: signed(optimal), band, bandLabel: IROP.powerBands[band] ?? "",
+    inBand: inBand !== false, outBand: inBand === false,
+    rangeNote: (measured === null) ? null : ((inBand === null)
+      ? `Target is ${measured} tiles away, past the ${IROP.maxCombatRange} tile limit: out of range.`
+      : `Target is ${measured} ${measured === 1 ? "tile" : "tiles"} away.`),
+    outOfReach: inBand === null,
     outOfRange: IROP.paraphysics.outOfRange, outOfRangeText: signed(IROP.paraphysics.outOfRange),
     concentration: needsConcentration(p)
   };
@@ -482,10 +515,18 @@ export async function rollAttack(actor, item, { projectile = 0, ability = null, 
     t.value = t.key === "exposed" ? `${signed(v)} crit` : signed(v);
   }
 
+  // The band is picked from the measured distance to the target when both tokens are on the map
+  // (2026-12-03); the attacker can still change it.
+  const measured = profile.ranges ? targetDistance(actor) : null;
+  const measuredBand = (measured === null) ? null : rangeBandFor(measured);
   const ranges = profile.ranges ? Object.entries(IROP.rangeBands).map(([k, label]) => ({
-    key: k, label: `${label}${profile.ranges[k].tiles ? `, ${profile.ranges[k].tiles} tiles` : ""} (${signed(profile.ranges[k].dm)}${profile.ranges[k].mods?.length ? `, with ${profile.ranges[k].mods.map(m => m.name).join(" and ")}` : ""})`,
-    checked: k === "short"
+    key: k, label: `${label}${(!profile.ranges[k].standard && profile.ranges[k].tiles) ? `, ${profile.ranges[k].tiles} tiles` : ""} (${signed(profile.ranges[k].dm)}${profile.ranges[k].mods?.length ? `, with ${profile.ranges[k].mods.map(m => m.name).join(" and ")}` : ""})`,
+    checked: k === (measuredBand ?? ((measured !== null) ? "long" : "short"))
   })) : null;
+  const rangeNote = (measured === null) ? null
+    : (measuredBand ? `Target is ${measured} ${measured === 1 ? "tile" : "tiles"} away.`
+      : `Target is ${measured} tiles away, past the ${IROP.maxCombatRange} tile limit: out of range.`);
+  const outOfRange = !!rangeNote && !measuredBand;
 
   // Role perks (2026-10-18): what applies to this weapon, tick boxes for what the system cannot see.
   const abilities = (actor.items?.filter?.(i => i.type === "ability") ?? []);
@@ -514,7 +555,7 @@ export async function rollAttack(actor, item, { projectile = 0, ability = null, 
     accuracyText: signed(-profile.accuracy),
     ammo: (item.type === "weapon") && s.usesAmmo ? `${s.ammo.value} / ${s.ammo.max}` : null,
     covers: Object.entries(COVER).map(([k, c]) => ({ key: k, label: c.name, value: signed(c.accuracy), checked: k === "none" })),
-    ranges,
+    ranges, rangeNote, outOfRange,
     toggles,
     target: { name: target.name, defense: target.defense, defenseText: signed(target.defense),
       ignoredBy: profile.ammo?.ignoreDefense ? profile.ammo.name : null, single: !!target.uuid },
@@ -1093,7 +1134,8 @@ export async function useAbility(actor, item) {
     // An aura on the caster (Johnald, 2026-10-29): Umbral Veil and its like draw their area around the
     // token, as big as this cast makes it, for as long as the power holds.
     const area = (Number(s.area) || 0) + powerTotals(s.paraphysics).area;
-    const range = (Number(s.range) || 0) + powerTotals(s.paraphysics).range;
+    // A Self power draws its aura on the caster (its band, 2026-12-04).
+    const range = (powerBand(s) === "self") ? 0 : 1;
     if ( makesAura({ attack: s.paraphysics.attack, range, area }) ) {
       const effect = held ? (concentrationOn(actor)?.effect ?? null) : timer;
       if ( effect ) await startAura(actor, { name, area, effect, item });

@@ -2,6 +2,7 @@ import { IROP } from "./config.mjs";
 import { asGM, registerAction } from "./socket.mjs";
 import { getSquad } from "./settings.mjs";
 import { concealmentLoad, placeCheck, surrenderables } from "./rules/concealment.mjs";
+import { armorLoadOptions } from "./rules/perks.mjs";
 
 /**
  * Concealment checkpoints (Johnald, 2026-10-10; the rules in rules/concealment.mjs). The GM picks
@@ -15,7 +16,7 @@ const escape = text => String(text ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp
 
 /** A character's result at a place, from what they carry now, with their bonus (a Human's, effects'). */
 export function checkFor(actor, place) {
-  const load = concealmentLoad(actor.items, actor.system?.carry?.max ?? 0);
+  const load = concealmentLoad(actor.items, actor.system?.carry?.max ?? 0, armorLoadOptions(actor.items.filter(i => i.type === "ability")));
   return placeCheck({ ...load, bonus: actor.system?.concealment?.bonus ?? 0, bonusAt: actor.system?.concealment?.bonusAt ?? {} }, place);
 }
 

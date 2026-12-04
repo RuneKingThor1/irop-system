@@ -45,7 +45,10 @@
   <table class="range-table">
     <thead><tr><th></th>{{#each rangeBands as |b|}}<th>{{b.label}}</th>{{/each}}</tr></thead>
     <tbody>
+      {{!-- The bands are standard and named only (2026-12-03); a chemthrower keeps its own tiles. --}}
+      {{#if isFuel}}
       <tr><th>Tiles</th>{{#each rangeBands as |b|}}<td><input type="number" name="system.range.{{b.key}}.tiles" value="{{b.tiles}}"></td>{{/each}}</tr>
+      {{/if}}
       <tr><th>D.M.</th>{{#each rangeBands as |b|}}<td><input type="number" name="system.range.{{b.key}}.dm" value="{{b.dm}}"></td>{{/each}}</tr>
     </tbody>
   </table>
@@ -74,7 +77,6 @@
     <table class="range-table">
       <thead><tr><th>Range</th>{{#each ph.bands as |b|}}<th>{{b.label}}</th>{{/each}}</tr></thead>
       <tbody>
-        <tr><th>Tiles</th>{{#each ph.bands as |b|}}<td><input type="number" name="system.phases.{{ph.i}}.range.{{b.key}}.tiles" value="{{b.tiles}}"></td>{{/each}}</tr>
         <tr><th>D.M.</th>{{#each ph.bands as |b|}}<td><input type="number" name="system.phases.{{ph.i}}.range.{{b.key}}.dm" value="{{b.dm}}"></td>{{/each}}</tr>
       </tbody>
     </table>

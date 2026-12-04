@@ -902,6 +902,15 @@
 }
 /* What the Details tab holds, read only, on the Description tab (2026-10-10): stats, or a role's dossier. */
 .irop .item-facts { margin-top: 16px; }
+/* What it costs, last on the Description tab (2026-12-03): one chip per currency, in gold. */
+.irop .item-cost { margin-top: 16px; }
+.irop .item-cost .hint { margin: 4px 0 0; }
+.irop .cost-chips { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.irop .cost-chips li {
+  padding: 3px 11px; border: 1px solid var(--irop-line-bright); border-left: 3px solid #d9b234; border-radius: 3px;
+  background: color-mix(in srgb, #d9b234 8%, var(--irop-sunk));
+  font-size: 16px; font-weight: 600; color: var(--irop-ink-bright);
+}
 /* The starting skills above them (2026-10-10): one chip each, in the ODR blue. */
 .irop .background-skills { margin-top: 16px; }
 .irop .skill-chips { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }

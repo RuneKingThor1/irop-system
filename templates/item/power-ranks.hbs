@@ -8,7 +8,7 @@
     <p class="hint">The power as its Description tab says. Its numbers:</p>
     <div class="rank-fields">
       <label data-tooltip="Its base cost, at the discipline rank that unlocks it"><span>Energy</span><input type="number" name="system.energyCost" value="{{@root.system.energyCost}}"></label>
-      <label data-tooltip="Optimal range, in tiles"><span>Range</span><input type="number" name="system.range" value="{{@root.system.range}}"></label>
+      <label data-tooltip="Optimal range: in this band or closer is in range. Its ranks can move it further"><span>Range</span><select name="system.paraphysics.band">{{selectOptions @root.powerBands selected=@root.powerBaseBand}}</select></label>
       <label data-tooltip="Radius in tiles; 0 for a single target"><span>Area</span><input type="number" name="system.area" value="{{@root.system.area}}"></label>
       <label data-tooltip="Rounds it lasts; 0 for instant"><span>Duration</span><input type="number" name="system.paraphysics.duration" value="{{@root.system.paraphysics.duration}}"></label>
       <label data-tooltip="Barrier points it grants: lifts a target's barrier to at least this, never on top, armor or none"><span>Barrier</span><input type="number" name="system.paraphysics.barrier" value="{{@root.system.paraphysics.barrier}}"></label>

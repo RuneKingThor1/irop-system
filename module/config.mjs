@@ -240,8 +240,9 @@ IROP.derived = {
  * RULED 2026-10-06: three speeds, as the Field Manual's movement actions name
  * them and the live sheet showed them: Shift (a quick action, 2 tiles), Run
  * (the Move action, 4 + AGI mod) and Sprint (2 x Run). RULED 2026-11-14 (Johnald): Move costs no
- * action, up to the Run range in total each turn, split freely; Sprint is one action, turn ending, and
- * may follow a Move.
+ * action, up to the Run range in total each turn, split freely; Sprint is one action, turn ending.
+ * RULED 2026-12-03 (Johnald): Move or Sprint, never both in one turn ("otherwise the game is far
+ * too mobile"). The 2026-11-14 note that Sprint may follow a Move is withdrawn.
  * The live sheet also computed a fourth, 4 x Run, that it never displayed; it
  * is not a speed and is not carried over.
  *
@@ -443,7 +444,9 @@ IROP.weaponClasses = {
   rifles: "Rifles",
   saturation: "Saturation",
   precision: "Precision",
-  shotguns: "Shotguns",
+  // RULED 2026-12-02 (Johnald): Close Quarters takes the shotguns, sawn offs and SMGs. It replaces
+  // the Shotguns class; SMGs leave Rifles for it.
+  closeQuarters: "Close Quarters",
   natural: "Natural",
   oneHanded: "One Handed",
   twoHanded: "Two Handed",
@@ -478,10 +481,10 @@ IROP.weaponFeedChoices = Object.fromEntries(Object.entries(IROP.weaponFeeds).map
  */
 IROP.weaponClassMigration = {
   pistol: "smallArms", magnum: "smallArms",
-  assaultRifle: "rifles", smg: "rifles",
+  assaultRifle: "rifles", smg: "closeQuarters",
   lmg: "saturation", saw: "saturation",
   dmr: "precision", sniperRifle: "precision",
-  shotgun: "shotguns",
+  shotgun: "closeQuarters", shotguns: "closeQuarters",
   knife: "oneHanded", axe: "oneHanded", shield: "oneHanded",
   rocketLauncher: "launcher"
 };
@@ -491,6 +494,7 @@ IROP.weaponClassByCategory = { ranged: "smallArms", melee: "oneHanded", thrown: 
 
 /** Short class names for the line under a weapon's name on the Combat tab (Johnald, 2026-10-08). */
 IROP.weaponClassShort = {
+  closeQuarters: "CQ",
   oneHanded: "1H",
   twoHanded: "2H"
 };
@@ -515,8 +519,33 @@ IROP.weaponTypes = WEAPON_TYPES;
 IROP.rangeBands = {
   short: "Short",
   medium: "Medium",
-  long: "Long",
-  extreme: "Extreme"
+  long: "Long"
+};
+
+/**
+ * RULED 2026-12-03 (Johnald): the range bands are the same distances for every weapon; each weapon
+ * keeps its own D.M. per band. Extreme is dropped. 40 tiles is the most a shot in combat can reach.
+ * A target 1 tile away (engaged) is shot at Short, with the engaged penalty on top as before.
+ * Chemthrowers keep their own tiles (their bands set the target's save, not a shot).
+ */
+IROP.rangeBandTiles = {
+  short: { min: 2, max: 8 },
+  medium: { min: 9, max: 21 },
+  long: { min: 22, max: 40 }
+};
+IROP.maxCombatRange = 40;
+
+/**
+ * RULED 2026-12-04 (Johnald, "option 2"): a power's optimal range is a band, as weapons have, not a
+ * tile count. Self is cast on the caster or centered on them. A target in the power's band or closer
+ * is in optimal range (twice the casting mod as a bonus); farther is +15; past 40 tiles, out of range.
+ * Each rank, option or evolution that adds range moves the band one further, up to Long.
+ */
+IROP.powerBands = {
+  self: "Self",
+  short: "Short",
+  medium: "Medium",
+  long: "Long"
 };
 
 IROP.armorClasses = {
@@ -675,8 +704,9 @@ IROP.powerTracks = {
   accuracy: { label: "Accuracy", rank2: -10, rank4: -15 },
   potency: { label: "Potency", rank2: 4, rank4: 6 },
   damage: { label: "Damage", rank2: null, rank4: null },
-  duration: { label: "Duration", rank2: null, rank4: null },
-  range: { label: "Range", rank2: null, rank4: null }
+  duration: { label: "Duration", rank2: null, rank4: null }
+  // Range is no longer an upgrade (Johnald, 2026-12-04): with range in bands it did not hold up. A
+  // Rank 3 option or an evolution may still add range (one band further).
 };
 
 /** The Rank 3 choice node library (proposed in the framework, not final). Each power offers two or three. */

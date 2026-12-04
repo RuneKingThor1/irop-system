@@ -15,6 +15,7 @@
     </dl>
   </div>
   {{/if}}
+  {{!-- What it costs, in each currency that may buy it (Johnald, 2026-12-03). It sits last, below. --}}
   {{!-- A background's starting skills, above its perks (Johnald, 2026-10-10). --}}
   {{#if skillChoices.skills.length}}
   <div class="background-skills">
@@ -42,6 +43,16 @@
       </div>
     </article>
     {{/each}}
+  </div>
+  {{/if}}
+  {{#if itemCost}}
+  <div class="item-cost">
+    <h3 class="description-section-title">Cost</h3>
+    {{#if itemCost.lines.length}}
+    <ul class="cost-chips">{{#each itemCost.lines as |c|}}<li>{{c}}</li>{{/each}}</ul>
+    {{else}}
+    <p class="hint">No price set.</p>
+    {{/if}}
   </div>
   {{/if}}
 </section>

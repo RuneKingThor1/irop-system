@@ -1,7 +1,7 @@
 import { IROP } from "../config.mjs";
 import {
   disciplineOpen, disciplineRankCost, checkDisciplinePurchase, checkPowerUnlock, checkPowerRank, checkAwaken,
-  powerRankCost, powerChoices, trackText, powerSlots, powerTotals, evolutionChoices, powerAccuracy, powerSaveDm
+  powerRankCost, powerChoices, trackText, powerSlots, powerTotals, evolutionChoices, powerAccuracy, powerSaveDm, powerBand
 } from "../rules/paraphysics.mjs";
 import { abilityCost } from "./actor-sheet.mjs";
 import { concentrationOn, endConcentration } from "../concentration.mjs";
@@ -142,8 +142,13 @@ function powerRow(item, abilities, { canBuy, edit, castingMod = 0 }) {
   const evolutions = evolutionChoices(p);
   const evolved = totals.evolution;
   const plain = h => String(h ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-  // Its optimal range and damage at its current rank, on the row (Johnald, 2026-10-20).
-  const range = (Number(item.system.range) || 0) + totals.range;
+  // Its optimal range and damage at its current rank, on the row (Johnald, 2026-10-20). The range is
+  // a band now (2026-12-04), shown by name.
+  const band = powerBand(item.system);
+  const bandLabel = IROP.powerBands[band] ?? "";
+  const range = (band === "self") ? 0 : bandLabel;
+  const sign2 = n => (n > 0 ? `+${n}` : `${n}`);
+  const rangeTip = `Optimal range ${bandLabel} or closer: ${sign2(-(IROP.paraphysics.optimalRangeTimes * castingMod))} D.M. to hit. Farther, ${sign2(IROP.paraphysics.outOfRange)}. ${IROP.maxCombatRange} tiles at most`;
   const optimal = -(IROP.paraphysics.optimalRangeTimes * castingMod);
   const sign = n => (n > 0 ? `+${n}` : `${n}`);
   const formula = (p.attack || p.heal) ? [p.damage?.formula, ...totals.damage].filter(f => String(f ?? "").trim()).join(" + ") : "";
@@ -155,7 +160,7 @@ function powerRow(item, abilities, { canBuy, edit, castingMod = 0 }) {
   const saveDm = p.save ? powerSaveDm(p, castingMod) : 0;
   const stats = [
     { key: "energy", label: "Energy", value: String(cost.energy), tip: cost.energyTip, changed: cost.energyChanged },
-    range ? { key: "range", label: "Range", value: `${range} T`, tip: `Optimal range, ${range} tiles. Within it ${sign(optimal)} D.M. to hit; beyond it ${sign(IROP.paraphysics.outOfRange)}` }
+    range ? { key: "range", label: "Range", value: bandLabel, tip: rangeTip }
       : { key: "range", label: "Range", value: "Self", tip: "Cast on yourself, or centered on you" },
     formula ? { key: "damage", label: p.heal ? "Healing" : "Damage", value: formula, type: damageType, tip: p.heal ? "Healing at this rank" : "Damage at this rank" } : null,
     p.attack ? { key: "accuracy", label: "Accuracy", value: sign(powerAccuracy(p).track), tip: "D.M. its ranks put on the attack: minus is easier, -25 at most" } : null,
@@ -187,10 +192,10 @@ function powerRow(item, abilities, { canBuy, edit, castingMod = 0 }) {
     attack: !!p.attack,
     // Its two range bands (2026-11-14): within its optimal range, and beyond it.
     rangeBands: (p.attack && range) ? [
-      { key: "optimal", label: "Optimal", tiles: range, dm: sign(optimal), easier: optimal < 0, harder: optimal > 0,
-        tip: `Within ${range} tiles: ${sign(optimal)} D.M. to hit (twice the casting mod)` },
+      { key: "optimal", label: bandLabel, tiles: 0, dm: sign(optimal), easier: optimal < 0, harder: optimal > 0,
+        tip: `${bandLabel} or closer: ${sign(optimal)} D.M. to hit (twice the casting mod)` },
       { key: "beyond", label: "Beyond", tiles: 0, dm: sign(IROP.paraphysics.outOfRange), harder: IROP.paraphysics.outOfRange > 0, easier: IROP.paraphysics.outOfRange < 0,
-        tip: `Past ${range} tiles: ${sign(IROP.paraphysics.outOfRange)} D.M. to hit` }
+        tip: `Farther than ${bandLabel}: ${sign(IROP.paraphysics.outOfRange)} D.M. to hit` }
     ] : [],
     // Damage with no cast or attack roll (2026-11-14): attack and save powers, never healing.
     canDamage: !p.heal && !![p.damage?.formula, ...totals.damage].some(f => String(f ?? "").trim()),
@@ -208,7 +213,7 @@ function powerRow(item, abilities, { canBuy, edit, castingMod = 0 }) {
     }),
     tracks: trackText(p),
     range,
-    rangeTip: `Optimal range, ${range} tiles. Within it ${sign(optimal)} D.M. to hit; beyond it ${sign(IROP.paraphysics.outOfRange)}`,
+    rangeTip,
     damage: formula ? `${formula}${damageType ? ` ${damageType}` : ""}` : "",
     ...abilityCost(item, abilities),
     concentration: totals.concentration,

@@ -65,12 +65,13 @@ export function fitsWeapon(mod, weapon) {
 
 /**
  * Whether the character's gear meets a modifier's other conditions: worn armor of a class, a weapon
- * of a type in hand.
- * @param {object} gear    {armor: [{armorClass, tier}], equipped: [weaponType]}
+ * of a type or a class in hand.
+ * @param {object} gear    {armor: [{armorClass, tier}], equipped: [weaponType], equippedClasses: [weaponClass]}
  */
 export function fitsGear(mod, gear = {}) {
   if ( mod.wornArmor && !(gear.armor ?? []).some(a => a.armorClass === mod.wornArmor) ) return false;
   if ( mod.equippedType && !(gear.equipped ?? []).includes(mod.equippedType) ) return false;
+  if ( mod.equippedClass && !(gear.equippedClasses ?? []).includes(mod.equippedClass) ) return false;
   return true;
 }
 
@@ -316,15 +317,40 @@ function findLabel(text, name, from = 0) {
  * {armorClass: n}, drByTier: {armorClass: [n by tier]}}.
  */
 export function armorPerks(abilities = []) {
-  const out = { pct: {}, fullRegalia: false, drAll: {}, drByTier: {} };
+  const out = { pct: {}, fullRegalia: false, drAll: {}, drByTier: {}, flat: {}, halfWeight: [], hidden: [], dodges: {}, dodgeReduction: {} };
+  const add = (to, from) => { for ( const [cls, n] of Object.entries(from ?? {}) ) to[cls] = (to[cls] ?? 0) + n; };
   for ( const { rule } of perksOf(abilities) ) {
     const a = rule.armor ?? {};
-    for ( const [cls, n] of Object.entries(a.pct ?? {}) ) out.pct[cls] = (out.pct[cls] ?? 0) + n;
-    for ( const [cls, n] of Object.entries(a.drAll ?? {}) ) out.drAll[cls] = (out.drAll[cls] ?? 0) + n;
+    add(out.pct, a.pct);
+    add(out.drAll, a.drAll);
+    add(out.dodges, a.dodges);
+    add(out.dodgeReduction, a.dodgeReduction);
     for ( const [cls, list] of Object.entries(a.drByTier ?? {}) ) out.drByTier[cls] = list;
+    for ( const [cls, f] of Object.entries(a.flat ?? {}) ) {
+      const to = out.flat[cls] ??= { points: 0, defense: 0 };
+      to.points += f.points ?? 0;
+      to.defense += f.defense ?? 0;
+    }
+    for ( const cls of a.halfWeight ?? [] ) if ( !out.halfWeight.includes(cls) ) out.halfWeight.push(cls);
+    for ( const cls of a.hidden ?? [] ) if ( !out.hidden.includes(cls) ) out.hidden.push(cls);
     if ( a.fullRegalia ) out.fullRegalia = true;
   }
   return out;
+}
+
+/** Whether an item is armor being worn (equipped, not stowed). */
+export function isWornArmor(item) {
+  return (item?.type === "armor") && !!item.system?.equipped && !item.system?.stowed;
+}
+
+/**
+ * What the armor perks do to the load (2026-12-04): worn armor of a halfWeight class counts half its
+ * weight (Medium and Heavy Armor Mastery II), and of a hidden class passes for clothing at a
+ * checkpoint (Light Armor Mastery I). For rules/concealment.mjs and the Carried bar.
+ */
+export function armorLoadOptions(abilities = []) {
+  const p = armorPerks(abilities);
+  return { halfArmor: p.halfWeight, hiddenArmor: p.hidden };
 }
 
 /** A worn armor's DR from perks, all types: Heavy Armor Mastery II's +1, Heavy Armor Paragon's 1/2/3 by tier. */

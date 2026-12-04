@@ -37,18 +37,24 @@ function hostOf(item, byId) {
   return null;
 }
 
+/** Armor being worn, of one of these classes (2026-12-04, the armor perks). */
+const wornOf = (item, classes) => !!classes?.length && (item?.type === "armor") && !!item.system?.equipped
+  && !item.system?.stowed && classes.includes(item.system?.armorClass);
+
 /**
  * Which of a character's items are hidden from a concealment check.
  * @param {Item[]} items
+ * @param {object} [options]
+ * @param {string[]} [options.hiddenArmor]   Armor classes that pass for clothing while worn (Light Armor Mastery I)
  * @returns {Set<string>}  Their ids
  */
-export function hiddenItems(items) {
+export function hiddenItems(items, { hiddenArmor = [] } = {}) {
   const list = [...(items ?? [])];
   const byId = new Map(list.map(i => [i.id, i]));
   // Hosts a fitted mod conceals.
   const veiled = new Set(list.filter(i => (i.type === "mod") && i.system?.concealsHost && i.system?.installedOn).map(i => i.system.installedOn));
   // A paraphysical focus is never hidden, whatever is ticked or fitted (2026-10-19).
-  const hiddenItself = item => !isFocus(item) && (!!item?.system?.concealable || veiled.has(item?.id));
+  const hiddenItself = item => !isFocus(item) && (!!item?.system?.concealable || veiled.has(item?.id) || wornOf(item, hiddenArmor));
   const hidden = new Set();
   for ( const item of list ) {
     const host = hostOf(item, byId);
@@ -58,20 +64,30 @@ export function hiddenItems(items) {
 }
 
 /**
+ * An item's weight on the load: its own, or half for worn armor of a class that counts half
+ * (Medium and Heavy Armor Mastery II, 2026-12-04).
+ */
+export function loadWeight(item, { halfArmor = [] } = {}) {
+  const w = ownWeight(item);
+  return wornOf(item, halfArmor) ? w / 2 : w;
+}
+
+/**
  * How much of a character's carried weight shows, against their carry capacity.
  * @param {Item[]} items
  * @param {number} capacity   The Carried bar's maximum
+ * @param {object} [options]  {halfArmor, hiddenArmor}: the armor perks (rules/perks.mjs armorLoadOptions)
  * @returns {{visible: number, hidden: number, capacity: number, pct: number}}
  */
-export function concealmentLoad(items, capacity) {
-  const hidden = hiddenItems(items);
+export function concealmentLoad(items, capacity, options = {}) {
+  const hidden = hiddenItems(items, options);
   let shown = 0;
   let veiled = 0;
   for ( const item of items ?? [] ) {
     const s = item.system ?? {};
     if ( (s.weight === undefined) || s.stowed ) continue;
-    if ( hidden.has(item.id) ) veiled += ownWeight(item);
-    else shown += ownWeight(item);
+    if ( hidden.has(item.id) ) veiled += loadWeight(item, options);
+    else shown += loadWeight(item, options);
   }
   const cap = Math.max(0, Number(capacity) || 0);
   // A carried focus is seen at any checkpoint, however light the load (2026-10-19).

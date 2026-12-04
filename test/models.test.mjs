@@ -98,12 +98,20 @@ check("no morale on the sheet (scrapped)", !("morale" in m.vitals) && !("morale"
 // Mods on range bands (Johnald, 2026-10-17): a fitted Reflex Sight is -5 D.M. at Medium.
 {
   const mods = await import("../module/rules/mods.mjs");
-  const ranges = { short: { tiles: 10, dm: 0 }, medium: { tiles: 20, dm: 10 }, long: { tiles: 40, dm: 20 }, extreme: { tiles: 0, dm: 0 } };
+  const ranges = { short: { tiles: 10, dm: 0 }, medium: { tiles: 20, dm: 10 }, long: { tiles: 40, dm: 20 } };
   const sight = { name: "Reflex Sight", system: { rangeDm: { medium: -5 } } };
   const out = mods.rangesWithMods(ranges, [sight]);
   check("mods: a Reflex Sight takes 5 off the Medium band's D.M., noted, and leaves the others",
-    (out.medium.dm === 5) && (out.medium.tiles === 20) && (out.medium.mods[0].name === "Reflex Sight") && (out.short.dm === 0) && (out.long.dm === 20) && !out.long.mods.length
+    (out.medium.dm === 5) && (out.medium.tiles === 21) && (out.medium.mods[0].name === "Reflex Sight") && (out.short.dm === 0) && (out.long.dm === 20) && !out.long.mods.length
       && (mods.rangesWithMods(ranges, []).medium.dm === 10));
+  // Standard bands (Johnald, 2026-12-03): Short 2 to 8, Medium 9 to 21, Long 22 to 40, Extreme gone.
+  check("range: every weapon's bands are the standard tiles; a chemthrower keeps its own",
+    (out.short.tiles === 8) && (out.medium.tiles === 21) && (out.long.tiles === 40) && out.short.standard && !("extreme" in out)
+      && (mods.rangesWithMods(ranges, [], { ownTiles: true }).short.tiles === 10) && !mods.rangesWithMods(ranges, [], { ownTiles: true }).short.standard);
+  check("range: the band for a distance, engaged counts as Short, past 40 is out of range",
+    (mods.rangeBandFor(1) === "short") && (mods.rangeBandFor(8) === "short") && (mods.rangeBandFor(9) === "medium")
+      && (mods.rangeBandFor(21) === "medium") && (mods.rangeBandFor(22) === "long") && (mods.rangeBandFor(40) === "long")
+      && (mods.rangeBandFor(41) === null));
   check("mods: the range D.M. in words, and a mod keeps it and its half weight",
     (mods.rangeDmText({ medium: -5 }) === "Medium -5") && (mods.rangeDmText({}) === "")
       && (new items.ModData({ rangeDm: { medium: -5 }, weight: 0.5 }).rangeDm.medium === -5) && (new items.ModData({ weight: 0.5 }).weight === 0.5));
@@ -138,6 +146,24 @@ check("no morale on the sheet (scrapped)", !("morale" in m.vitals) && !("morale"
     { type: "ability", name: "Heavy Armor Mastery II", system: {} }, { type: "ability", name: "Heavy Armor Paragon", system: {} }, { type: "ability", name: "Heavy Armor Mastery I", system: {} }]);
   check("perks: in Tier 3 heavy armor, Mastery II and Paragon give +4 DR to every type; Mastery I takes 6 armor HP to 9",
     (tank.drTotal.fire === 4) && (tank.drTotal.ballistic === 4) && (tank.vitals.armor.max === 9), JSON.stringify(tank.drTotal));
+}
+// The armor lines (2026-12-04): Light Mastery II's dodge and reduction, Shield Mastery's Defense and HP,
+// Mastery II's half weight on the Carried bar.
+{
+  const light = [{ type: "armor", system: { equipped: true, armorClass: "light", points: 2, weight: 4 } }];
+  const bare = prepare(OperativeData, {}, light);
+  const quick = prepare(OperativeData, {}, [...light, { type: "ability", name: "Light Armor Mastery II", system: {} }]);
+  check("armor lines: Light Armor Mastery II, +1 dodge a round and +1 off a dodged hit, in light armor",
+    (quick.vitals.dodges.max === bare.vitals.dodges.max + 1) && (quick.dodgeReduction === bare.dodgeReduction + 1), `${quick.vitals.dodges.max} ${quick.dodgeReduction}`);
+  const sh = [{ type: "armor", system: { equipped: true, armorClass: "shield", points: 3, defense: 2 } }];
+  const s0 = prepare(OperativeData, {}, sh);
+  const s2 = prepare(OperativeData, {}, [...sh, { type: "ability", name: "Shield Mastery I", system: {} }, { type: "ability", name: "Shield Mastery II", system: {} }]);
+  check("armor lines: Shield Mastery I and II on a worn shield, +5 Defense, +5 Armor HP, +1 DR",
+    (s2.defense === s0.defense + 5) && (s2.vitals.armor.max === s0.vitals.armor.max + 5) && (s2.drTotal.fire === s0.drTotal.fire + 1), `${s2.defense} ${s2.vitals.armor.max}`);
+  const hv = [{ type: "armor", system: { equipped: true, armorClass: "heavy", points: 6, weight: 12 } }];
+  const h0 = prepare(OperativeData, {}, hv);
+  const h2 = prepare(OperativeData, {}, [...hv, { type: "ability", name: "Heavy Armor Mastery II", system: {} }]);
+  check("armor lines: Heavy Armor Mastery II, worn heavy armor counts half on the Carried bar", (h2.carry.value === h0.carry.value - 6), `${h0.carry.value} ${h2.carry.value}`);
 }
 check("skill rank 5 clamps to 4", new OperativeData({ skills: { stealth: { rank: 5 } } }).skills.stealth.rank === 4);
 // A full reset (Johnald, 2026-10-08): the data it writes is a valid operative, as new, or keeping what was asked.
@@ -276,7 +302,7 @@ check("launchers are Special, the RPG included", sectionOf({ category: "ranged",
   && sectionOf({ category: "explosive", weaponClass: "launcher" }) === "special");
 // RULED 2026-10-08: twelve classes now. Items saved with an old class read as the new one.
 check("weapon classes: the consolidated twelve, plus Rocket for the RPG and its kind",
-  Object.keys(IROP.weaponClasses).join() === "smallArms,rifles,saturation,precision,shotguns,natural,oneHanded,twoHanded,chemthrower,launcher,grenade,rocket,explosive");
+  Object.keys(IROP.weaponClasses).join() === "smallArms,rifles,saturation,precision,closeQuarters,natural,oneHanded,twoHanded,chemthrower,launcher,grenade,rocket,explosive");
 check("weapon classes: an old explosive rocket launcher (the RPG) reads as a Rocket",
   new items.WeaponData({ category: "explosive", weaponClass: "rocketLauncher" }).weaponClass === "rocket");
 // Special weapon feeds (RULED 2026-10-08).
@@ -329,6 +355,13 @@ check("feeds: fuel defaults to a full tank of 100, 10 a burn, 5 burns",
   check("xp: a hand typed Spent from before the ledger becomes its opening entry",
     legacy.xp.log.length === 1 && legacy.xp.log[0].xp === 120 && /before the ledger/.test(legacy.xp.log[0].label));
   check("xp: no Spent before the ledger, no opening entry", new OperativeData({ xp: { earned: 100, spent: 0 } }).xp.log.length === 0);
+}
+// Range left the power upgrades (Johnald, 2026-12-04): an old power with it loads with that slot blank.
+{
+  let a = null;
+  try { a = new items.AbilityData({ paraphysics: { discipline: "optics", trackA: "potency", trackB: "range" } }, { strict: true }); } catch(err) { a = null; }
+  check("power upgrades: Range is gone, and a power that had it reads blank there",
+    !!a && (a.paraphysics.trackA === "potency") && (a.paraphysics.trackB === ""));
 }
 // The Sandbox abilities import (2026-10-08): the data the system ships, and the importer.
 {
@@ -819,10 +852,13 @@ check("special weapons get one mod slot by default",
   law.slots === 1 && gl.slots === 1 && chem.slots === 1 && new items.WeaponData({ weaponClass: "launcher", modSlots: 3 }).slots === 3);
 check("weapon classes: old keys convert on load",
   new items.WeaponData({ weaponClass: "pistol" }).weaponClass === "smallArms"
-    && new items.WeaponData({ weaponClass: "smg" }).weaponClass === "rifles"
+    && new items.WeaponData({ weaponClass: "smg" }).weaponClass === "closeQuarters"
+    && new items.WeaponData({ weaponClass: "rifles", weaponType: "smg" }).weaponClass === "closeQuarters"
+    && new items.WeaponData({ weaponClass: "rifles", weaponType: "rifle" }).weaponClass === "rifles"
     && new items.WeaponData({ weaponClass: "saw" }).weaponClass === "saturation"
     && new items.WeaponData({ weaponClass: "sniperRifle" }).weaponClass === "precision"
-    && new items.WeaponData({ weaponClass: "shotgun" }).weaponClass === "shotguns"
+    && new items.WeaponData({ weaponClass: "shotgun" }).weaponClass === "closeQuarters"
+    && new items.WeaponData({ weaponClass: "shotguns" }).weaponClass === "closeQuarters"
     && new items.WeaponData({ category: "melee", weaponClass: "knife" }).weaponClass === "oneHanded"
     && new items.WeaponData({ weaponClass: "rocketLauncher" }).weaponClass === "launcher"
     && new items.WeaponData({ category: "melee", weaponClass: "other" }).weaponClass === "oneHanded"

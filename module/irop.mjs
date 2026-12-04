@@ -31,6 +31,7 @@ import { OdrBoard, TurnReport, ProjectStrip, confirmUndo, showWeekBanner } from 
 import { TerritoryCard, WarRoomBar } from "./apps/war-room.mjs";
 import { registerOdrActions, briefMission } from "./strategy/odr.mjs";
 import { migrateReputation, migrateStrength } from "./strategy/migrate.mjs";
+import { migrateAmmoBypass, migrateCloseQuarters } from "./migrate-ammo.mjs";
 import { EnlistmentApp, registerEnlistment, addEnlistButton } from "./apps/enlistment.mjs";
 import {
   registerFactionActions, getFactions, getTasks, getFactionLog, saveFaction, deleteFaction, adjustStanding, saveTask, offerTask, resolveTask
@@ -389,6 +390,10 @@ Hooks.once("ready", () => {
   // Portraits and tokens shown full size in the lower left on hover (2026-10-16).
   registerHoverPreview();
   // Reputation's nine levels and Strength to 25 (2026-10-11): an older world's territories move onto them, once.
+  // Special ammo's Bypass DR folded into Penetration (2026-12-02).
+  migrateAmmoBypass().catch(err => console.warn("irop | Ammo Bypass DR could not be moved to Penetration", err));
+  // Shotguns and SMGs into Close Quarters (2026-12-02).
+  migrateCloseQuarters().catch(err => console.warn("irop | Weapons could not be moved into Close Quarters", err));
   migrateReputation().then(() => migrateStrength())
     .catch(err => console.error("irop | The world could not be moved to the new Reputation and Strength scales", err));
   shownWeek = getWarRoom().week;

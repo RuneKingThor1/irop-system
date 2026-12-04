@@ -16,9 +16,12 @@ export function activePhase(system) {
   return phases.find(p => p.id === system.phase) ?? phases[0];
 }
 
-/** Whether a range has any tiles in it. */
+/**
+ * Whether a phase sets its own range: any tiles or any D.M. The tiles are standard now (2026-12-03),
+ * so a phase that only changes the D.M.s still counts.
+ */
 function hasRange(range) {
-  return Object.values(range ?? {}).some(b => Number(b?.tiles) > 0);
+  return Object.values(range ?? {}).some(b => (Number(b?.tiles) > 0) || (Number(b?.dm) || 0));
 }
 
 /**
